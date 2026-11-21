@@ -7,9 +7,8 @@
 <meta name="description" content="占術15種 × 現実キャリアで、企業との相性を鑑定する" />
 <link rel="manifest" href="./manifest.json" />
 <meta name="theme-color" content="#0b0918" />
-<link rel="icon" type="image/png" href="./icons/favicon-64.png" />
-<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="icon" type="image/png" href="./favicon-64.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -132,19 +131,22 @@ const METHODS = ["西洋占星術","タロットカード","数秘術","ルー�
 
 const SAVEP = LS_get("enishi_saveprofile","0")==="1";
 let PROF={}; try{ if(SAVEP) PROF=JSON.parse(LS_get("enishi_profile","{}")); }catch(e){ PROF={}; }
+const DEFAULT_ATTR={industry:"その他",scale:"中堅",salary:"350〜450万",itlv:"ふつう",culture:"バランス"};
+function LS_json(k,d){try{const v=JSON.parse(LS_get(k,""));return v==null?d:v}catch(e){return d}}
 const state = {
   company:"",
   name:PROF.name||"", date:PROF.date||"", time:PROF.time||"", place:PROF.place||"",
   blood:PROF.blood||"B", savep:SAVEP,
-  industry:"その他", scale:"中堅", salary:"350〜450万", itlv:"ふつう", culture:"バランス", estSalary:null, attrSource:"estimate",
+  ...DEFAULT_ATTR, manual:{...DEFAULT_ATTR}, estSalary:null, attrSource:"estimate",
   loading:false, loadingMsg:"15種の占術で鑑定中…", error:"", result:null, ainote:"",
   gkey: LS_get("enishi_gkey",""), gmodel: LS_get("enishi_gmodel","gemini-2.5-flash"),
-  history: JSON.parse(LS_get("enishi_history","[]")),
+  history: (h=>Array.isArray(h)?h.filter(x=>x&&x.full):[])(LS_json("enishi_history",[])),
 };
 function persistProfile(){ if(state.savep) LS_set("enishi_profile",JSON.stringify({name:state.name,date:state.date,time:state.time,place:state.place,blood:state.blood})); }
 function LS_get(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
 function LS_set(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 const app = document.getElementById("app");
+const safeUrl = u => /^https?:\/\//i.test(String(u||"")) ? String(u) : "";
 const esc = s => (s==null?"":String(s)).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 /* ── 計算ユーティリティ ───────────────────── */
@@ -157,6 +159,12 @@ const FE=["木","火","土","金","水"];
 function feScore(a,b){a=FE.indexOf(a);b=FE.indexOf(b);if(a<0||b<0)return 70;if(a===b)return 84;if((a+1)%5===b||(b+1)%5===a)return 93;if((a+2)%5===b||(b+2)%5===a)return 58;return 74}
 const STAR_FE={1:"水",2:"土",3:"木",4:"木",5:"土",6:"金",7:"金",8:"土",9:"火"};
 const STAR_NAME={1:"一白水星",2:"二黒土星",3:"三碧木星",4:"四緑木星",5:"五黄土星",6:"六白金星",7:"七赤金星",8:"八白土星",9:"九紫火星"};
+// 立春（2月3〜5日）の近似式。年の切り替わりは立春（九星・干支・算命学）
+function risshun(Y){const y=Y%100,C=Y>=2000?3.87:4.6295;return Math.floor(y*0.2422+C)-Math.floor((y-1)/4)}
+function luckYear(Y,M,D){return (M<2||(M===2&&D<risshun(Y)))?Y-1:Y}
+const STEMS=["甲","乙","丙","丁","戊","己","庚","辛","壬","癸"];
+// 日干：1970-01-01＝辛巳（60干支の17番目）を起点に数える
+function dayStem(Y,M,D){const ord=Math.floor(Date.UTC(Y,M-1,D)/86400000);return STEMS[(((ord+7)%10)+10)%10]}
 function nineStar(year){let s=reduceN(String(year).split("").reduce((a,c)=>a+ +c,0));let st=11-s;if(st>9)st-=9;if(st<1)st=9;return st}
 
 const SIGNS=[["山羊","土",1,19],["水瓶","風",2,18],["魚","水",3,20],["牡羊","火",4,19],["牡牛","土",5,20],["双子","風",6,21],["蟹","水",7,22],["獅子","火",8,22],["乙女","土",9,22],["天秤","風",10,23],["蠍","水",11,22],["射手","火",12,21],["山羊","土",12,31]];
@@ -172,6 +180,7 @@ function pick(arr,r){return arr[Math.floor(r*arr.length)%arr.length]}
 /* ── 占術相性 15手法 ───────────────────── */
 function uranai(){
   const [Y,M,D]=state.date.split("-").map(Number);
+  const LY=luckYear(Y,M,D);
   const seed=h32(state.name+"|"+state.company+"|"+state.date);
   const out=[];
   // 1 西洋占星術
@@ -189,14 +198,14 @@ function uranai(){
   const ru=pick(RUNES,rng(seed+4)());
   out.push({method:"ルーン占い",score:clamp(ru[1]+(rng(seed+44)()*6-3)),comment:`現れたルーンは「${ru[0]}」。北欧の石が告げる相性。`});
   // 5 東洋占星術(干支)
-  const pa=zodiac(Y); const ca=zodiac((h32("年"+state.company)%80)+1950);
+  const pa=zodiac(LY); const ca=zodiac((h32("年"+state.company)%80)+1950);
   out.push({method:"東洋占星術",score:clamp(zodiacScore(pa,ca)+(rng(seed+5)()*6-3)),comment:`あなたは${ANIMALS[pa]}、企業は${ANIMALS[ca]}の相。三合・六合・冲で判定。`});
   // 6 風水(本命星の五行)
-  const pStar=nineStar(Y); const cStar=(h32("風"+state.company)%9)+1;
+  const pStar=nineStar(LY); const cStar=(h32("風"+state.company)%9)+1;
   out.push({method:"風水",score:clamp(feScore(STAR_FE[pStar],STAR_FE[cStar])+(rng(seed+6)()*8-4)),comment:`あなたの${STAR_FE[pStar]}気と企業の${STAR_FE[cStar]}気。場の巡りを五行で測定。`});
   // 7 四柱推命(日干の五行・概算)
-  const ord=Math.floor(Date.UTC(Y,M-1,D)/86400000); const pDay=FE[Math.floor(((ord%10)+10)%10/2)]; const cDay=FE[h32("柱"+state.company)%5];
-  out.push({method:"四柱推命",score:clamp(feScore(pDay,cDay)+(rng(seed+7)()*8-4)),comment:`日干の${pDay} × 企業の${cDay}（概算）。命式の相生相剋を判定。`});
+  const ds=dayStem(Y,M,D); const pDay=FE[Math.floor(STEMS.indexOf(ds)/2)]; const cDay=FE[h32("柱"+state.company)%5];
+  out.push({method:"四柱推命",score:clamp(feScore(pDay,cDay)+(rng(seed+7)()*8-4)),comment:`日干「${ds}」(${pDay}) × 企業の${cDay}。命式の相生相剋を判定。`});
   // 8 紫微斗数（時支×企業支の相性で決定論化。timeが空なら従来の乱数で後方互換）
   if(state.time){
     const hh=parseInt(state.time.split(":")[0],10)||0;
@@ -226,7 +235,7 @@ function uranai(){
   const rk=ROKU[h32("六"+state.name+state.company)%6];
   out.push({method:"六曜占星術",score:clamp(rk[1]+(rng(seed+13)()*5-2)),comment:`縁日の六曜は「${rk[0]}」。`});
   // 14 算命学（生年干支の五行 × 企業五行で決定論化）
-  const smElem=FE[Math.floor((((Y-4)%10)+10)%10/2)];
+  const smElem=FE[Math.floor((((LY-4)%10)+10)%10/2)];
   const caElem=FE[h32("算"+state.company)%5];
   out.push({method:"算命学",score:clamp(feScore(smElem,caElem)+(rng(seed+14)()*8-4)),comment:`生年干支の${smElem} × 企業の${caElem}。十大主星の活き方を判定。`});
   // 15 血液型占い
@@ -345,16 +354,23 @@ const AI_PROMPT=()=>`あなたは企業調査アシスタントです。Google�
 est_salary は「この候補者がこの企業に入社できた場合に見込まれる想定年収」を万円単位の整数で（例：480）。求人の給与レンジと候補者の経験を踏まえて推定。
 careerの基準：growth=成長性、fit=候補者との適合、culture=社風/働きやすさ/口コミ、future=年収アップ余地とキャリアパス。career の4数値は必ず0〜100の整数で実評価する（0や未記入にしない。良い企業なら高く付ける）。`;
 
+function timeoutSignal(ms){
+  if(typeof AbortSignal!=="undefined"&&AbortSignal.timeout) return AbortSignal.timeout(ms);
+  const c=new AbortController(); setTimeout(()=>c.abort(),ms); return c.signal;
+}
 async function callGemini(maxTokens){
   const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.gmodel)}:generateContent`;
   const genCfg={temperature:.3,maxOutputTokens:maxTokens};
   if(state.gmodel.includes("flash")) genCfg.thinkingConfig={thinkingBudget:0};
   const res=await fetch(url,{method:"POST",
     headers:{"content-type":"application/json","X-goog-api-key":state.gkey},
-    signal:AbortSignal.timeout(30000),
+    signal:timeoutSignal(30000),
     body:JSON.stringify({contents:[{parts:[{text:AI_PROMPT()}]}],tools:[{google_search:{}}],generationConfig:genCfg})});
-  const data=await res.json();
-  if(data.error) throw new Error(data.error.message||"Gemini error");
+  let data=null; try{ data=await res.json(); }catch(e){ data=null; }
+  if(!res.ok||!data||data.error){
+    const st=res.status, m={400:"キーまたはリクエストが無効です",403:"キーの権限がありません",429:"無料枠の上限に達しました。時間をおいて再試行してください",503:"Geminiが混雑しています"}[st];
+    throw new Error(m||(data&&data.error&&data.error.message)||("HTTP "+st));
+  }
   const cand=(data.candidates||[])[0]||{};
   const text=((cand.content&&cand.content.parts)||[]).map(p=>p.text).filter(Boolean).join("\n");
   let parsed=null;
@@ -399,7 +415,7 @@ function rate(){
       }
     }
     // AIが会社情報を返したら現実相性の前提に自動反映（採点ロジックは決定論的のまま）
-    state.attrSource="estimate"; state.estSalary=null;
+    Object.assign(state,state.manual); state.attrSource="estimate"; state.estSalary=null;
     if(state.gkey && ai && !ai.parsed && !state.ainote){ state.ainote="会社情報の解析に失敗しました（応答形式）。もう一度お試しください。オフライン概算で表示します。"; }
     if(ai&&ai.parsed){
       const p=ai.parsed;
@@ -416,7 +432,7 @@ function rate(){
         const p=ai.parsed;
         if(p.summary) r.company.summary=p.summary;
         if(Array.isArray(p.highlights)&&p.highlights.length) r.company.highlights=p.highlights;
-        if(ai.urls&&ai.urls.length) r.company.sources=ai.urls;
+        const srcs=(ai.urls||[]).map(safeUrl).filter(Boolean); if(srcs.length) r.company.sources=srcs;
         if(p.comment) r.ai_comment=p.comment;
         r.company.ai=true;
         // 現実相性スコアにAIの定性評価をブレンド補正（基本65% + AI35%＝W=0.35）
@@ -489,7 +505,7 @@ function render(){
     const r=state.result, hot=r.total_score>=85;
     h+=`<section class="panel" style="text-align:center;padding:26px 18px 22px"><div style="font-size:12px;color:var(--sub);margin-bottom:6px">${esc(r.company.name)}</div>${sealHTML('縁','総合相性',r.total_score,170,true,0)}<div class="seals">${sealHTML('占','占術相性',r.uranai_score,118,false,.25)}${sealHTML('現','現実相性',r.genjitsu_score,118,false,.4)}</div>${r.summary_comment?`<p style="font-size:13.5px;color:var(--text);line-height:1.7;margin-top:22px;text-align:left">${esc(r.summary_comment)}</p>`:''}</section>`;
     if(state.ainote) h+=`<div class="panel" style="border-color:var(--verm);padding:12px 16px"><div style="font-size:12.5px;color:var(--verm2);line-height:1.6">${esc(state.ainote)}</div></div>`;
-    h+=`<div class="panel"><div class="sec-title">会社の${r.company.ai?'情報（AI調査）':'前提（自動概算）'}${r.company.ai?' <span style="font-size:10px;color:var(--sub);font-family:Cormorant,serif;letter-spacing:.1em">via Gemini</span>':''}</div><div style="margin-bottom:8px"><span class="chip">${esc(r.company.industry)}</span><span class="chip">${esc(r.company.scale)}</span></div>${r.company.est_salary?`<div style="font-size:14px;color:var(--text);margin:0 0 8px">入社時の想定年収（AI推定）：<b style="color:var(--gold);font-family:'Shippori Mincho B1',serif">約${r.company.est_salary}万円</b></div>`:''}<p style="font-size:13.5px;color:var(--text);line-height:1.7;margin:0 0 8px">${esc(r.company.summary)}</p>${(r.company.highlights||[]).map(x=>`<div style="font-size:12.5px;color:var(--sub);line-height:1.6">・${esc(x)}</div>`).join("")}${(r.company.sources&&r.company.sources.length)?`<div style="margin-top:8px">${r.company.sources.map((u,i)=>`<a class="src" href="${esc(u)}" target="_blank" rel="noreferrer">出典${i+1}</a>`).join("")}</div>`:''}</div>`;
+    h+=`<div class="panel"><div class="sec-title">会社の${r.company.ai?'情報（AI調査）':'前提（自動概算）'}${r.company.ai?' <span style="font-size:10px;color:var(--sub);font-family:Cormorant,serif;letter-spacing:.1em">via Gemini</span>':''}</div><div style="margin-bottom:8px"><span class="chip">${esc(r.company.industry)}</span><span class="chip">${esc(r.company.scale)}</span></div>${r.company.est_salary?`<div style="font-size:14px;color:var(--text);margin:0 0 8px">入社時の想定年収（AI推定）：<b style="color:var(--gold);font-family:'Shippori Mincho B1',serif">約${r.company.est_salary}万円</b></div>`:''}<p style="font-size:13.5px;color:var(--text);line-height:1.7;margin:0 0 8px">${esc(r.company.summary)}</p>${(r.company.highlights||[]).map(x=>`<div style="font-size:12.5px;color:var(--sub);line-height:1.6">・${esc(x)}</div>`).join("")}${(r.company.sources&&r.company.sources.length)?`<div style="margin-top:8px">${r.company.sources.map(safeUrl).filter(Boolean).map((u,i)=>`<a class="src" href="${esc(u)}" target="_blank" rel="noreferrer">出典${i+1}</a>`).join("")}</div>`:''}</div>`;
     if(r.ai_comment) h+=`<div class="panel"><div class="sec-title">AIの寸評</div><p style="font-size:13.5px;color:var(--text);line-height:1.7;margin:0">${esc(r.ai_comment)}</p></div>`;
     h+=`<div class="panel"><div class="sec-title">占術相性の内訳（15手法）</div>${r.uranai_breakdown.map(m=>scoreRow(m.method,m.score,m.comment)).join("")}</div>`;
     h+=`<div class="panel"><div class="sec-title">現実相性の内訳（キャリア）${r.genjitsu_ai?' <span style="font-size:10px;color:var(--star);font-family:Cormorant,serif;letter-spacing:.1em">AI補正</span>':''}</div>${r.genjitsu_breakdown.map(m=>scoreRow(m.factor+(m.aiAdj?' ✦':''),m.score,m.comment)).join("")}${r.career_reason?`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--sub);line-height:1.6">AIの判断根拠：${esc(r.career_reason)}</div>`:''}${r.genjitsu_estimate?`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);font-size:12px;color:var(--verm2);line-height:1.6">Gemini未設定のため中立の概算です。⚙︎設定で無料キーを入れると、この会社の実態に合わせて自動算出します。</div>`:''}</div>`;
@@ -514,7 +530,7 @@ function render(){
   const sp=document.getElementById("f_savep"); if(sp) sp.addEventListener("change",e=>{state.savep=e.target.checked;LS_set("enishi_saveprofile",state.savep?"1":"0");if(state.savep){persistProfile();}else{try{localStorage.removeItem("enishi_profile")}catch(_){}}render();});
   const br=document.getElementById("btn_rate");if(br)br.addEventListener("click",rate);
   const ba=document.getElementById("btn_again");if(ba)ba.addEventListener("click",()=>{state.result=null;state.company="";render();});
-  document.querySelectorAll(".hcard").forEach(c=>c.addEventListener("click",()=>{const x=state.history.find(h=>h.id==c.dataset.id);if(x){state.result=x.full;window.scrollTo({top:0,behavior:"smooth"});render();}}));
+  document.querySelectorAll(".hcard").forEach(c=>c.addEventListener("click",()=>{const x=state.history.find(h=>h.id==c.dataset.id);if(x){state.result=x.full;state.ainote="";window.scrollTo({top:0,behavior:"smooth"});render();}}));
   document.querySelectorAll(".hdel").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();const id=b.dataset.del;state.history=state.history.filter(h=>String(h.id)!==String(id));LS_set("enishi_history",JSON.stringify(state.history));render();}));
   const cc=document.getElementById("f_cacheclear"); if(cc) cc.addEventListener("click",()=>{cacheClear();cc.textContent="🧹 消去しました";});
 }

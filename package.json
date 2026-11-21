@@ -1,0 +1,7 @@
+{
+  "name": "enishi-oracle",
+  "private": true,
+  "description": "企業縁占 — ENISHI ORACLE（PWA・ビルド不要）",
+  "scripts": { "test": "node tests/app.test.js" },
+  "devDependencies": { "playwright": "^1.50.0" }
+}

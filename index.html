@@ -22,16 +22,22 @@
     --line:rgba(201,160,90,.30); --line2:rgba(201,160,90,.16);
     --gold:#e7c574; --gold2:#c79a4a; --goldDim:#9c7327;
     --verm:#c8462f; --verm2:#e0573e; --text:#f1ecf7; --sub:#a79ec6; --star:#f3d98b;
+    --field:#120d28; --focus:0 0 0 3px rgba(231,197,116,.28);
+    --r-lg:16px; --r-md:12px; --r-sm:10px;
+    color-scheme:dark;
   }
   *{box-sizing:border-box}
   html,body{margin:0}
+  html{background:var(--bg0)}
   body{
-    background:
-      radial-gradient(130% 90% at 50% -12%, var(--bg1), var(--bg0) 68%) fixed;
+    background:transparent;
     color:var(--text); font-family:'Zen Kaku Gothic New',sans-serif;
     -webkit-font-smoothing:antialiased; min-height:100vh;
     padding:max(22px,env(safe-area-inset-top)) 16px calc(64px + env(safe-area-inset-bottom));
   }
+  /* 夜空のグラデーション：fixed非対応端末でも下部が白く抜けないよう固定レイヤーで描く */
+  body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background:radial-gradient(130% 90% at 50% -12%, var(--bg1), var(--bg0) 68%)}
   /* film grain */
   body::before{
     content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.05;
@@ -51,24 +57,33 @@
     backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
     box-shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 18px 40px rgba(0,0,0,.35); margin-bottom:16px}
   label.lbl{font-size:12px;color:var(--sub);letter-spacing:.06em;margin-bottom:5px;display:block}
-  input,select{width:100%; background:#120d28; border:1px solid var(--line2); border-radius:11px; color:var(--text);
-    padding:12px; font-size:15px; outline:none; font-family:inherit}
-  input:focus,select:focus{border-color:var(--gold2)}
+  input,select{width:100%; background:var(--field); border:1px solid var(--line2); border-radius:11px; color:var(--text);
+    padding:12px; font-size:16px; min-height:48px; outline:none; font-family:inherit; transition:border-color .15s, box-shadow .15s}
+  input::placeholder{color:rgba(167,158,198,.6)}
+  input:focus,select:focus{border-color:var(--gold2); box-shadow:var(--focus)}
+  input[type=checkbox]{min-height:0}
+  input::-webkit-calendar-picker-indicator{filter:invert(.8) sepia(.6) saturate(3) hue-rotate(5deg);cursor:pointer}
+  :focus-visible{outline:2px solid var(--gold); outline-offset:2px}
+  input:focus-visible,select:focus-visible{outline:none}
   .row{display:flex; gap:10px}
   .btn-gold{width:100%; padding:15px; border-radius:12px; border:1px solid var(--gold); cursor:pointer;
     background:linear-gradient(180deg,#f6e2a4,var(--gold) 40%,var(--gold2)); color:#1a1330;
     font-family:'Shippori Mincho B1',serif; font-weight:800; font-size:17px; letter-spacing:.28em;
-    box-shadow:0 1px 0 rgba(255,255,255,.5) inset, 0 10px 24px rgba(0,0,0,.4); transition:transform .08s}
+    box-shadow:0 1px 0 rgba(255,255,255,.5) inset, 0 10px 24px rgba(0,0,0,.4); transition:transform .08s, filter .15s}
+  .btn-gold:hover{filter:brightness(1.06)}
   .btn-gold:active{transform:translateY(1px)}
   .btn-ghost{width:100%; padding:13px; border-radius:11px; cursor:pointer; background:transparent;
-    border:1px solid var(--line); color:var(--text); font-size:14px; font-family:inherit}
+    border:1px solid var(--line); color:var(--text); font-size:14px; font-family:inherit; transition:background .15s, border-color .15s}
+  .btn-ghost:hover{background:rgba(231,197,116,.06); border-color:var(--gold2)}
   .note{font-size:11px; color:var(--sub); line-height:1.7; margin-top:10px}
   .err{color:var(--verm2); font-size:13px; margin-bottom:10px}
   .save-row{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);cursor:pointer;margin-top:4px;user-select:none}
   .save-row input{width:auto;accent-color:var(--gold)}
-  .autobox{background:rgba(231,197,116,.06);border:1px solid var(--line2);border-radius:12px;padding:14px}
+  .autobox{background:rgba(231,197,116,.06);border:1px solid var(--line2);border-radius:12px;padding:14px;margin-bottom:16px}
   details.cfg{margin-bottom:16px; border:1px solid var(--line2); border-radius:12px; background:rgba(18,13,40,.5)}
-  details.cfg summary{cursor:pointer; padding:12px 14px; font-size:13px; color:var(--gold); list-style:none}
+  details.cfg summary{cursor:pointer; padding:12px 34px 12px 14px; font-size:13px; color:var(--gold); list-style:none; position:relative; line-height:1.5}
+  details.cfg summary::after{content:"";position:absolute;right:15px;top:50%;width:7px;height:7px;border:solid var(--gold2);border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg);transition:transform .2s}
+  details.cfg[open] summary::after{transform:translateY(-30%) rotate(-135deg)}
   details.cfg summary::-webkit-details-marker{display:none}
   details.cfg .body{padding:0 14px 14px}
   /* seal */
@@ -92,8 +107,9 @@
   .scrow:last-child{border-bottom:none}
   .scrow .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
   .scrow .nm{font-size:14px;color:var(--text);font-weight:500}
-  .scrow .sc{font-family:'Shippori Mincho B1',serif;font-size:16px;font-weight:700}
-  .track{height:5px;background:#120d28;border-radius:4px;margin:6px 0;overflow:hidden}
+  .scrow .sc{font-family:'Shippori Mincho B1',serif;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+  .seal .n,.hcard,.tnum{font-variant-numeric:tabular-nums}
+  .track{height:5px;background:var(--field);border-radius:4px;margin:6px 0;overflow:hidden}
   .fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--goldDim),var(--gold));animation:bar .9s ease-out both}
   @keyframes bar{from{width:0 !important}}
   .cmt{font-size:12.5px;color:var(--sub);line-height:1.55}
@@ -104,7 +120,8 @@
   @keyframes spin{to{transform:rotate(360deg)}}
   .hist{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
   .hist::-webkit-scrollbar{height:6px}.hist::-webkit-scrollbar-thumb{background:var(--line);border-radius:9px}
-  .hcard{flex:0 0 auto;min-width:132px;text-align:left;cursor:pointer;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;color:var(--text);font-family:inherit}
+  .hcard{flex:0 0 auto;min-width:132px;text-align:left;cursor:pointer;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;color:var(--text);font-family:inherit;transition:border-color .15s, transform .15s}
+  .hcard:hover{border-color:var(--gold2)}
   .hdel{position:absolute;top:4px;right:6px;color:var(--sub);font-size:15px;line-height:1;cursor:pointer;padding:2px 5px;border-radius:8px}
   .hdel:hover{color:var(--verm2)}
   a.src{color:var(--gold);margin-right:10px;font-size:11px;word-break:break-all}

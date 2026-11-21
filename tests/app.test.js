@@ -90,6 +90,61 @@ function ok(v, msg) { if (!v) throw new Error(msg || "falseでした"); }
     const r = await page.evaluate(() => [safeUrl("javascript:alert(1)"), safeUrl("https://example.com/a")]);
     eq(r, ["", "https://example.com/a"]);
   });
+
+  console.log("追加機能");
+  const fresh = async () => {
+    const p = await ctx.newPage(); await p.goto(base); await p.evaluate(() => localStorage.clear()); await p.reload();
+    await p.fill("#f_company", "縁結び株式会社"); await p.fill("#f_name", "テスト"); await p.fill("#f_date", "1993-04-14");
+    return p;
+  };
+  await t("キー無し・未指定なら中立の概算（従来どおり）", async () => {
+    const p = await fresh(); await p.click("#btn_rate"); await p.waitForSelector("#btn_again");
+    const r = await p.evaluate(() => [state.result.genjitsu_estimate, state.result.genjitsu_score]);
+    eq(r, [true, 68]); await p.close();
+  });
+  await t("手動指定(IT/大企業/600万〜/高い/成長重視)が現実相性に反映される", async () => {
+    const p = await fresh();
+    await p.click("details.manual summary");
+    for (const [k, v] of [["industry", "IT・ソフトウェア"], ["scale", "大企業"], ["salary", "600万〜"], ["itlv", "高い"], ["culture", "成長重視"]])
+      await p.selectOption("#m_" + k, v);
+    await p.click("#btn_rate"); await p.waitForSelector("#btn_again");
+    const r = await p.evaluate(() => ({ e: state.result.genjitsu_estimate, m: state.result.company.manual, i: state.result.company.industry, g: state.result.genjitsu_score }));
+    eq([r.e, r.m, r.i], [false, true, "IT・ソフトウェア"]); ok(r.g > 68, "現実相性が上がっていない: " + r.g);
+    ok((await p.textContent("body")).includes("前提（手動指定）"), "手動指定の表示がない");
+    await p.click("#btn_again");
+    eq(await p.evaluate(() => isManualSet()), false, "別の企業へ進んだら手動指定はリセット");
+    await p.close();
+  });
+  await t("共有テキストに企業名・点数が入り、名前・生年月日は入らない", async () => {
+    const p = await fresh(); await p.click("#btn_rate"); await p.waitForSelector("#btn_share");
+    const txt = await p.evaluate(() => shareText(state.result));
+    ok(txt.includes("縁結び株式会社") && /総合 \d+点/.test(txt), txt);
+    ok(!txt.includes("テスト") && !txt.includes("1993"), "個人情報が含まれている");
+    await p.close();
+  });
+  await t("共有ボタン：共有APIが無い環境ではクリップボードにコピー", async () => {
+    const p = await fresh(); await p.click("#btn_rate"); await p.waitForSelector("#btn_share");
+    const r = await p.evaluate(async () => {
+      let copied = null; Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: async t => { copied = t; } }, configurable: true });
+      const b = document.getElementById("btn_share"); await shareResult(b); return [!!copied, b.textContent];
+    });
+    eq(r, [true, "✓ コピーしました"]); await p.close();
+  });
+  await t("記録の並べ替え：相性順は総合点の高い順", async () => {
+    const p = await ctx.newPage(); await p.goto(base);
+    await p.evaluate(() => {
+      const mk = (id, c, t) => ({ id, company: c, total: t, uranai: t, genjitsu: t, full: { company: { name: c } } });
+      localStorage.setItem("enishi_history", JSON.stringify([mk(3, "C", 70), mk(2, "B", 90), mk(1, "A", 80)]));
+      localStorage.removeItem("enishi_histsort");
+    });
+    await p.reload();
+    const names = () => p.$$eval(".hcard", cs => cs.map(c => c.dataset.id));
+    eq(await names(), ["3", "2", "1"], "新しい順");
+    await p.click('[data-sort="score"]'); eq(await names(), ["2", "1", "3"], "相性順");
+    await p.reload(); eq(await names(), ["2", "1", "3"], "並べ替えは保存される");
+    await p.evaluate(() => localStorage.clear()); await p.close();
+  });
   await t("ページエラーが出ていない", async () => eq(errors, []));
 
   await browser.close(); server.close();

@@ -79,7 +79,7 @@
   .err{color:var(--verm2); font-size:13px; margin-bottom:10px}
   .save-row{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);cursor:pointer;margin-top:4px;user-select:none}
   .save-row input{width:auto;accent-color:var(--gold)}
-  .autobox{background:rgba(231,197,116,.06);border:1px solid var(--line2);border-radius:12px;padding:14px;margin-bottom:16px}
+  .autobox{background:rgba(231,197,116,.06);border:1px solid var(--line2);border-radius:12px;padding:14px;margin-bottom:12px}
   details.cfg{margin-bottom:16px; border:1px solid var(--line2); border-radius:12px; background:rgba(18,13,40,.5)}
   details.cfg summary{cursor:pointer; padding:12px 34px 12px 14px; font-size:13px; color:var(--gold); list-style:none; position:relative; line-height:1.5}
   details.cfg summary::after{content:"";position:absolute;right:15px;top:50%;width:7px;height:7px;border:solid var(--gold2);border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg);transition:transform .2s}
@@ -124,6 +124,15 @@
   .hcard:hover{border-color:var(--gold2)}
   .hdel{position:absolute;top:4px;right:6px;color:var(--sub);font-size:15px;line-height:1;cursor:pointer;padding:2px 5px;border-radius:8px}
   .hdel:hover{color:var(--verm2)}
+  .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mgrid>div:first-child{grid-column:1/-1}
+  .mgrid select{padding:10px 8px}
+  details.manual{margin:0 0 16px}
+  details.manual .body{padding:0 12px 12px}
+  .hhead{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--sub);letter-spacing:.1em;margin-bottom:8px}
+  .seg{display:inline-flex;border:1px solid var(--line2);border-radius:999px;overflow:hidden}
+  .seg button{background:transparent;border:0;color:var(--sub);font:inherit;font-size:11.5px;letter-spacing:.04em;padding:5px 11px;cursor:pointer}
+  .seg button[aria-pressed=true]{background:rgba(231,197,116,.14);color:var(--gold)}
   a.src{color:var(--gold);margin-right:10px;font-size:11px;word-break:break-all}
   footer{text-align:center;margin-top:28px;font-size:10.5px;color:var(--sub);line-height:1.7}
   @media (prefers-reduced-motion:reduce){*{animation:none !important}}
@@ -157,6 +166,7 @@ const state = {
   ...DEFAULT_ATTR, manual:{...DEFAULT_ATTR}, estSalary:null, attrSource:"estimate",
   loading:false, loadingMsg:"15種の占術で鑑定中…", error:"", result:null, ainote:"",
   gkey: LS_get("enishi_gkey",""), gmodel: LS_get("enishi_gmodel","gemini-2.5-flash"),
+  histSort: LS_get("enishi_histsort","new"),
   history: (h=>Array.isArray(h)?h.filter(x=>x&&x.full):[])(LS_json("enishi_history",[])),
 };
 function persistProfile(){ if(state.savep) LS_set("enishi_profile",JSON.stringify({name:state.name,date:state.date,time:state.time,place:state.place,blood:state.blood})); }
@@ -325,12 +335,14 @@ function compute(){
   const total=clamp(u.score*0.4+g.score*0.6,40,98);
   const summary=`占術相性 ${u.score} と 現実相性 ${g.score} を総合し、この企業との縁は ${total} 点。${total>=85?"挑戦を後押しできる好相性です。":total>=70?"検討の余地が十分にある相性です。":"慎重な見極めが必要な相性です。"}`;
   const isAI=state.attrSource==="ai";
+  const isManual=!isAI&&isManualSet();
   return {
-    company:{name:state.company,industry:state.industry,scale:state.scale,est_salary:state.estSalary||null,
+    company:{name:state.company,industry:state.industry,scale:state.scale,est_salary:state.estSalary||null,manual:isManual,
       summary:isAI?`業界：${state.industry}／規模：${state.scale}／IT関連度：${state.itlv}／社風：${state.culture}（企業情報から自動判定）。`
-                  :`企業情報が未取得のため、中立の仮定で概算しています。Gemini無料キーを設定すると、企業名から業界・規模・想定年収を自動判定します。`,
+             :isManual?`業界：${state.industry}／規模：${state.scale}／想定年収：${state.salary}／IT関連度：${state.itlv}／社風：${state.culture}（手動指定）。`
+                  :`企業情報が未取得のため、中立の仮定で概算しています。「会社の特徴を手動で指定」か、Gemini無料キーの設定で、この会社に合わせて算出できます。`,
       highlights:[],sources:[]},
-    uranai_score:u.score, genjitsu_score:g.score, total_score:total, genjitsu_estimate:!isAI,
+    uranai_score:u.score, genjitsu_score:g.score, total_score:total, genjitsu_estimate:!isAI&&!isManual,
     summary_comment:summary, uranai_breakdown:u.breakdown, genjitsu_breakdown:g.breakdown,
     tenshoku_advice:advice(total),
   };
@@ -340,6 +352,26 @@ const IND_OPTS=["IT・ソフトウェア","通信・キャリア","メーカー"
 const SCALE_OPTS=["大企業","中堅","中小・ベンチャー"];
 const ITLV_OPTS=["高い","ふつう","低い"];
 const CULTURE_OPTS=["安定重視","バランス","成長重視"];
+const SAL_OPTS=["〜350万","350〜450万","450〜600万","600万〜"];
+const MANUAL_FIELDS=[["industry","業界",IND_OPTS],["scale","規模",SCALE_OPTS],["salary","想定年収",SAL_OPTS],["itlv","IT関連度",ITLV_OPTS],["culture","社風",CULTURE_OPTS]];
+function isManualSet(){return Object.keys(DEFAULT_ATTR).some(k=>state.manual[k]!==DEFAULT_ATTR[k])}
+
+/* ── 結果の共有（名前・生年月日は含めない） ── */
+function shareText(r){
+  const top=[...r.uranai_breakdown].sort((a,b)=>b.score-a.score).slice(0,3).map(m=>`${m.method}${m.score}`).join("・");
+  return `【企業縁占】${r.company.name}\n総合 ${r.total_score}点（占術 ${r.uranai_score}／現実 ${r.genjitsu_score}）\n占術の上位：${top}\n${r.summary_comment||""}`;
+}
+async function shareResult(btn){
+  const text=shareText(state.result);
+  try{
+    if(navigator.share){ await navigator.share({title:"企業縁占",text}); return; }
+    await navigator.clipboard.writeText(text); btn.textContent="✓ コピーしました";
+  }catch(e){ if(e&&e.name!=="AbortError"){ btn.textContent="共有できませんでした"; } }
+}
+function sortedHistory(){
+  const h=[...state.history];
+  return state.histSort==="score"?h.sort((a,b)=>b.total-a.total||b.id-a.id):h;
+}
 
 /* ── AI会社情報キャッシュ（24h・最大30社・LRU） ── */
 function normCompany(s){try{return (s||"").normalize("NFKC").trim().toLowerCase();}catch(e){return (s||"").trim().toLowerCase();}}
@@ -512,8 +544,13 @@ function render(){
       <div class="hr" style="margin:14px 0 14px"></div>
       <div class="autobox">
         <div class="sec-title" style="margin-bottom:6px">会社の特徴は自動判定</div>
-        <div style="font-size:12.5px;color:var(--sub);line-height:1.7">業界・規模・社風、そして「<b style="color:var(--gold)">あなたが入社した場合の想定年収</b>」まで、企業名から自動で判定します。${state.gkey?"<b style='color:var(--gold)'>Gemini有効</b>：自動取得します。":"<b style='color:var(--verm2)'>未設定</b>：上の⚙︎設定でGemini無料キーを入れると自動判定。なければ中立の概算になります。"}</div>
+        <div style="font-size:12.5px;color:var(--sub);line-height:1.7">業界・規模・社風、そして「<b style="color:var(--gold)">あなたが入社した場合の想定年収</b>」まで、企業名から自動で判定します。${state.gkey?"<b style='color:var(--gold)'>Gemini有効</b>：自動取得します。":"<b style='color:var(--verm2)'>未設定</b>：上の⚙︎設定でGemini無料キーを入れると自動判定。なければ下の手動指定、または中立の概算になります。"}</div>
       </div>
+        <details class="cfg manual" ${isManualSet()?'open':''}>
+          <summary>会社の特徴を手動で指定${isManualSet()?' <span class="chip" style="margin:0 0 0 6px;padding:1px 8px">指定中</span>':''}</summary>
+          <div class="body"><div class="mgrid">${MANUAL_FIELDS.map(([k,lab,opts])=>`<div><label class="lbl" for="m_${k}">${lab}</label><select id="m_${k}" data-mk="${k}">${opts.map(v=>opt(v,state.manual[k])).join("")}</select></div>`).join("")}</div>
+          <div class="note">${state.gkey?"Geminiで取得できた項目はAIの判定が優先されます。":"キー無しでも、ここで選んだ特徴が現実相性に反映されます。"}</div></div>
+        </details>
       ${state.error?`<div class="err">${esc(state.error)}</div>`:''}
       <button class="btn-gold" id="btn_rate">鑑 定 す る</button>
       <div class="note">※ 占術相性は生年月日・名前から実計算。現実相性は「あなたが入社した場合」の会社特徴・想定年収を企業名から自動判定して算出します（Gemini無料キー設定時）。</div>
@@ -522,10 +559,10 @@ function render(){
     const r=state.result, hot=r.total_score>=85;
     h+=`<section class="panel" style="text-align:center;padding:26px 18px 22px"><div style="font-size:12px;color:var(--sub);margin-bottom:6px">${esc(r.company.name)}</div>${sealHTML('縁','総合相性',r.total_score,170,true,0)}<div class="seals">${sealHTML('占','占術相性',r.uranai_score,118,false,.25)}${sealHTML('現','現実相性',r.genjitsu_score,118,false,.4)}</div>${r.summary_comment?`<p style="font-size:13.5px;color:var(--text);line-height:1.7;margin-top:22px;text-align:left">${esc(r.summary_comment)}</p>`:''}</section>`;
     if(state.ainote) h+=`<div class="panel" style="border-color:var(--verm);padding:12px 16px"><div style="font-size:12.5px;color:var(--verm2);line-height:1.6">${esc(state.ainote)}</div></div>`;
-    h+=`<div class="panel"><div class="sec-title">会社の${r.company.ai?'情報（AI調査）':'前提（自動概算）'}${r.company.ai?' <span style="font-size:10px;color:var(--sub);font-family:Cormorant,serif;letter-spacing:.1em">via Gemini</span>':''}</div><div style="margin-bottom:8px"><span class="chip">${esc(r.company.industry)}</span><span class="chip">${esc(r.company.scale)}</span></div>${r.company.est_salary?`<div style="font-size:14px;color:var(--text);margin:0 0 8px">入社時の想定年収（AI推定）：<b style="color:var(--gold);font-family:'Shippori Mincho B1',serif">約${r.company.est_salary}万円</b></div>`:''}<p style="font-size:13.5px;color:var(--text);line-height:1.7;margin:0 0 8px">${esc(r.company.summary)}</p>${(r.company.highlights||[]).map(x=>`<div style="font-size:12.5px;color:var(--sub);line-height:1.6">・${esc(x)}</div>`).join("")}${(r.company.sources&&r.company.sources.length)?`<div style="margin-top:8px">${r.company.sources.map(safeUrl).filter(Boolean).map((u,i)=>`<a class="src" href="${esc(u)}" target="_blank" rel="noreferrer">出典${i+1}</a>`).join("")}</div>`:''}</div>`;
+    h+=`<div class="panel"><div class="sec-title">会社の${r.company.ai?'情報（AI調査）':r.company.manual?'前提（手動指定）':'前提（自動概算）'}${r.company.ai?' <span style="font-size:10px;color:var(--sub);font-family:Cormorant,serif;letter-spacing:.1em">via Gemini</span>':''}</div><div style="margin-bottom:8px"><span class="chip">${esc(r.company.industry)}</span><span class="chip">${esc(r.company.scale)}</span></div>${r.company.est_salary?`<div style="font-size:14px;color:var(--text);margin:0 0 8px">入社時の想定年収（AI推定）：<b style="color:var(--gold);font-family:'Shippori Mincho B1',serif">約${r.company.est_salary}万円</b></div>`:''}<p style="font-size:13.5px;color:var(--text);line-height:1.7;margin:0 0 8px">${esc(r.company.summary)}</p>${(r.company.highlights||[]).map(x=>`<div style="font-size:12.5px;color:var(--sub);line-height:1.6">・${esc(x)}</div>`).join("")}${(r.company.sources&&r.company.sources.length)?`<div style="margin-top:8px">${r.company.sources.map(safeUrl).filter(Boolean).map((u,i)=>`<a class="src" href="${esc(u)}" target="_blank" rel="noreferrer">出典${i+1}</a>`).join("")}</div>`:''}</div>`;
     if(r.ai_comment) h+=`<div class="panel"><div class="sec-title">AIの寸評</div><p style="font-size:13.5px;color:var(--text);line-height:1.7;margin:0">${esc(r.ai_comment)}</p></div>`;
     h+=`<div class="panel"><div class="sec-title">占術相性の内訳（15手法）</div>${r.uranai_breakdown.map(m=>scoreRow(m.method,m.score,m.comment)).join("")}</div>`;
-    h+=`<div class="panel"><div class="sec-title">現実相性の内訳（キャリア）${r.genjitsu_ai?' <span style="font-size:10px;color:var(--star);font-family:Cormorant,serif;letter-spacing:.1em">AI補正</span>':''}</div>${r.genjitsu_breakdown.map(m=>scoreRow(m.factor+(m.aiAdj?' ✦':''),m.score,m.comment)).join("")}${r.career_reason?`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--sub);line-height:1.6">AIの判断根拠：${esc(r.career_reason)}</div>`:''}${r.genjitsu_estimate?`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);font-size:12px;color:var(--verm2);line-height:1.6">Gemini未設定のため中立の概算です。⚙︎設定で無料キーを入れると、この会社の実態に合わせて自動算出します。</div>`:''}</div>`;
+    h+=`<div class="panel"><div class="sec-title">現実相性の内訳（キャリア）${r.genjitsu_ai?' <span style="font-size:10px;color:var(--star);font-family:Cormorant,serif;letter-spacing:.1em">AI補正</span>':''}</div>${r.genjitsu_breakdown.map(m=>scoreRow(m.factor+(m.aiAdj?' ✦':''),m.score,m.comment)).join("")}${r.career_reason?`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--sub);line-height:1.6">AIの判断根拠：${esc(r.career_reason)}</div>`:''}${r.genjitsu_estimate?`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);font-size:12px;color:var(--verm2);line-height:1.6">中立の概算です。「会社の特徴を手動で指定」か⚙︎設定のGemini無料キーで、この会社の実態に合わせて算出できます。</div>`:''}</div>`;
     const a=r.tenshoku_advice;
     h+=`<div class="adv ${hot?'hot':''}"><div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><span style="font-size:16px">${hot?'🔓':'🔒'}</span><span style="font-family:'Shippori Mincho B1',serif;color:${hot?'var(--gold)':'var(--sub)'};font-size:15px">転職活動の戦略</span></div>`;
     if(hot){
@@ -533,10 +570,10 @@ function render(){
     }else{
       h+=`<p style="font-size:13px;color:var(--sub);line-height:1.7;margin:0">総合相性が <b style="color:var(--text)">85点以上</b> で、この企業向けの転職戦略が解放されます。<br>現在 <b style="color:var(--gold)">${r.total_score}点</b>（あと ${Math.max(0,85-r.total_score)}点）。</p>`;
     }
-    h+=`</div><button class="btn-ghost" id="btn_again">別の企業を鑑定する</button>`;
+    h+=`</div><div class="row"><button class="btn-ghost" id="btn_share">結果を共有</button><button class="btn-ghost" id="btn_again">別の企業を鑑定する</button></div>`;
   }
   if(state.history.length){
-    h+=`<section style="margin-top:22px"><div style="font-size:12px;color:var(--sub);letter-spacing:.1em;margin-bottom:8px">鑑定の記録</div><div class="hist">${state.history.map(x=>`<div class="hcard" data-id="${x.id}" style="position:relative"><span class="hdel" data-del="${x.id}" title="削除">×</span><div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;padding-right:14px">${esc(x.company)}</div><div style="font-family:'Shippori Mincho B1',serif;font-size:22px;color:${x.total>=85?'var(--gold)':'var(--text)'}">${x.total}<span style="font-size:11px;color:var(--sub)"> /100</span></div><div style="font-size:10.5px;color:var(--sub)">占 ${x.uranai}・現 ${x.genjitsu}</div></div>`).join("")}</div></section>`;
+    h+=`<section style="margin-top:22px"><div class="hhead"><span>鑑定の記録</span>${state.history.length>1?`<span class="seg" role="group" aria-label="並べ替え"><button data-sort="new" aria-pressed="${state.histSort!=="score"}">新しい順</button><button data-sort="score" aria-pressed="${state.histSort==="score"}">相性順</button></span>`:''}</div><div class="hist">${sortedHistory().map(x=>`<div class="hcard" role="button" tabindex="0" data-id="${x.id}" style="position:relative"><span class="hdel" data-del="${x.id}" title="削除">×</span><div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;padding-right:14px">${esc(x.company)}</div><div style="font-family:'Shippori Mincho B1',serif;font-size:22px;color:${x.total>=85?'var(--gold)':'var(--text)'}">${x.total}<span style="font-size:11px;color:var(--sub)"> /100</span></div><div style="font-size:10.5px;color:var(--sub)">占 ${x.uranai}・現 ${x.genjitsu}</div></div>`).join("")}</div></section>`;
   }
   app.innerHTML=h;
   const bind=(id,key)=>{const e=document.getElementById(id);if(e)e.addEventListener("input",ev=>state[key]=ev.target.value);};
@@ -546,8 +583,12 @@ function render(){
   ["name","date","time","place","blood"].forEach(k=>{const e=document.getElementById("f_"+k);if(e){e.addEventListener("input",persistProfile);e.addEventListener("change",persistProfile);}});
   const sp=document.getElementById("f_savep"); if(sp) sp.addEventListener("change",e=>{state.savep=e.target.checked;LS_set("enishi_saveprofile",state.savep?"1":"0");if(state.savep){persistProfile();}else{try{localStorage.removeItem("enishi_profile")}catch(_){}}render();});
   const br=document.getElementById("btn_rate");if(br)br.addEventListener("click",rate);
-  const ba=document.getElementById("btn_again");if(ba)ba.addEventListener("click",()=>{state.result=null;state.company="";render();});
-  document.querySelectorAll(".hcard").forEach(c=>c.addEventListener("click",()=>{const x=state.history.find(h=>h.id==c.dataset.id);if(x){state.result=x.full;state.ainote="";window.scrollTo({top:0,behavior:"smooth"});render();}}));
+  const ba=document.getElementById("btn_again");if(ba)ba.addEventListener("click",()=>{state.result=null;state.company="";state.manual={...DEFAULT_ATTR};render();});
+  const bs=document.getElementById("btn_share");if(bs)bs.addEventListener("click",()=>shareResult(bs));
+  document.querySelectorAll("[data-mk]").forEach(e=>e.addEventListener("change",()=>{state.manual[e.dataset.mk]=e.value;}));
+  document.querySelectorAll("[data-sort]").forEach(b=>b.addEventListener("click",()=>{state.histSort=b.dataset.sort;LS_set("enishi_histsort",state.histSort);render();}));
+  const openH=c=>{const x=state.history.find(h=>h.id==c.dataset.id);if(x){state.result=x.full;state.ainote="";window.scrollTo({top:0,behavior:"smooth"});render();}};
+  document.querySelectorAll(".hcard").forEach(c=>{c.addEventListener("click",()=>openH(c));c.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openH(c);}});});
   document.querySelectorAll(".hdel").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();const id=b.dataset.del;state.history=state.history.filter(h=>String(h.id)!==String(id));LS_set("enishi_history",JSON.stringify(state.history));render();}));
   const cc=document.getElementById("f_cacheclear"); if(cc) cc.addEventListener("click",()=>{cacheClear();cc.textContent="🧹 消去しました";});
 }

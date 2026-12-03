@@ -4,9 +4,9 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>企業縁占 — ENISHI ORACLE</title>
-<meta name="description" content="占術15種 × 現実キャリアで、企業との相性を鑑定する" />
+<meta name="description" content="占術15種 × 現実キャリアで、企業との相性を分析する" />
 <link rel="manifest" href="./manifest.json" />
-<meta name="theme-color" content="#0b0918" />
+<meta name="theme-color" content="#0a1628" />
 <link rel="icon" type="image/png" href="./favicon-64.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -15,141 +15,238 @@
 <meta name="apple-mobile-web-app-title" content="企業縁占" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Cormorant:wght@500;600&family=Shippori+Mincho+B1:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
 <style>
+  /* ── デザイントークン（明るい本社オフィス／夜の摩天楼） ── */
   :root{
-    --bg0:#0b0918; --bg1:#15102e; --panel:rgba(23,17,48,.66); --panel2:rgba(35,27,72,.7);
-    --line:rgba(201,160,90,.30); --line2:rgba(201,160,90,.16);
-    --gold:#e7c574; --gold2:#c79a4a; --goldDim:#9c7327;
-    --verm:#c8462f; --verm2:#e0573e; --text:#f1ecf7; --sub:#a79ec6; --star:#f3d98b;
-    --field:#120d28; --focus:0 0 0 3px rgba(231,197,116,.28);
-    --r-lg:16px; --r-md:12px; --r-sm:10px;
-    color-scheme:dark;
+    --bg:#f2f4f8; --surface:#ffffff; --surface2:#f6f8fb; --field:#f6f8fb;
+    --ink:#0c1a2e; --ink2:#34435a; --muted:#68758a; --line:#e2e7ef; --line2:#edf0f5;
+    --navy:#0a1628; --navy2:#13294a; --navy3:#1d3c69;
+    --accent:#2457d6; --accent2:#4a7cf0; --accentSoft:rgba(36,87,214,.08);
+    --gold:#a9814a; --gold2:#c9a56a; --goldSoft:rgba(169,129,74,.12);
+    --warn:#b4541f; --warnSoft:rgba(180,84,31,.08);
+    --shadow:0 1px 2px rgba(12,26,46,.04), 0 8px 24px rgba(12,26,46,.06);
+    --shadow2:0 2px 4px rgba(12,26,46,.06), 0 18px 40px rgba(12,26,46,.12);
+    --focus:0 0 0 3px rgba(36,87,214,.22);
+    --r-lg:18px; --r-md:12px; --r-sm:8px;
+    --sans:'Noto Sans JP',-apple-system,BlinkMacSystemFont,'Hiragino Sans',sans-serif;
+    --num:'Inter','Noto Sans JP',-apple-system,sans-serif;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#070d18; --surface:#0f1828; --surface2:#131e31; --field:#0b1322;
+      --ink:#e8edf5; --ink2:#bcc6d6; --muted:#8592a8; --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.05);
+      --accent:#6b95ff; --accent2:#8eb0ff; --accentSoft:rgba(107,149,255,.12);
+      --gold:#d4b07a; --gold2:#e3c695; --goldSoft:rgba(212,176,122,.14);
+      --warn:#f0925c; --warnSoft:rgba(240,146,92,.1);
+      --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+      --shadow2:0 2px 4px rgba(0,0,0,.35), 0 18px 40px rgba(0,0,0,.4);
+      --focus:0 0 0 3px rgba(107,149,255,.3);
+      color-scheme:dark;
+    }
   }
   *{box-sizing:border-box}
   html,body{margin:0}
-  html{background:var(--bg0)}
-  body{
-    background:transparent;
-    color:var(--text); font-family:'Zen Kaku Gothic New',sans-serif;
-    -webkit-font-smoothing:antialiased; min-height:100vh;
-    padding:max(22px,env(safe-area-inset-top)) 16px calc(64px + env(safe-area-inset-bottom));
-  }
-  /* 夜空のグラデーション：fixed非対応端末でも下部が白く抜けないよう固定レイヤーで描く */
-  body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-    background:radial-gradient(130% 90% at 50% -12%, var(--bg1), var(--bg0) 68%)}
-  /* film grain */
-  body::before{
-    content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.05;
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
-  .wrap{max-width:560px; margin:0 auto; position:relative; z-index:1}
-  /* kintsugi top line */
-  .topline{height:1px;background:linear-gradient(90deg,transparent,var(--gold2),transparent);margin-bottom:20px;opacity:.6}
-  header{text-align:center; margin-bottom:22px; position:relative}
-  .eyebrow{font-family:'Cormorant',serif; font-size:13px; letter-spacing:.52em; color:var(--gold); margin-bottom:6px; padding-left:.52em}
-  h1{font-family:'Shippori Mincho B1',serif; font-size:32px; font-weight:800; margin:0; letter-spacing:.16em;
-     background:linear-gradient(180deg,#fff7ec,var(--gold) 55%,var(--gold2)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent}
-  .tag-sub{font-size:12.5px; color:var(--sub); margin-top:9px; letter-spacing:.02em}
-  .star{position:absolute; color:var(--star); font-size:11px; animation:flt 4.5s ease-in-out infinite}
-  @keyframes flt{0%,100%{transform:translateY(0);opacity:.45}50%{transform:translateY(-6px);opacity:1}}
-  .panel{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px;
-    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
-    box-shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 18px 40px rgba(0,0,0,.35); margin-bottom:16px}
-  label.lbl{font-size:12px;color:var(--sub);letter-spacing:.06em;margin-bottom:5px;display:block}
-  input,select{width:100%; background:var(--field); border:1px solid var(--line2); border-radius:11px; color:var(--text);
-    padding:12px; font-size:16px; min-height:48px; outline:none; font-family:inherit; transition:border-color .15s, box-shadow .15s}
-  input::placeholder{color:rgba(167,158,198,.6)}
-  input:focus,select:focus{border-color:var(--gold2); box-shadow:var(--focus)}
-  input[type=checkbox]{min-height:0}
-  input::-webkit-calendar-picker-indicator{filter:invert(.8) sepia(.6) saturate(3) hue-rotate(5deg);cursor:pointer}
-  :focus-visible{outline:2px solid var(--gold); outline-offset:2px}
+  html{background:var(--bg)}
+  body{background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:15px; line-height:1.7;
+    -webkit-font-smoothing:antialiased; min-height:100vh; padding-bottom:calc(48px + env(safe-area-inset-bottom));
+    letter-spacing:.02em}
+  .num{font-family:var(--num); font-variant-numeric:tabular-nums; letter-spacing:-.01em}
+
+  /* ── ヒーロー：夜の摩天楼 ── */
+  .hero{position:relative; overflow:hidden; color:#fff; text-align:center;
+    background:linear-gradient(180deg,#060e1c 0%,#0d2140 55%,#1a3a66 100%);
+    padding:calc(30px + env(safe-area-inset-top)) 16px 108px}
+  .hero::before{content:""; position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(60% 50% at 50% 100%, rgba(120,160,255,.22), transparent 70%)}
+  .hero .brand{position:relative; z-index:2}
+  .eyebrow{font-family:var(--num); font-size:11px; font-weight:600; letter-spacing:.42em; color:rgba(255,255,255,.62); padding-left:.42em}
+  h1{margin:8px 0 0; font-size:30px; font-weight:700; letter-spacing:.18em; padding-left:.18em; line-height:1.3}
+  .tag-sub{font-size:12.5px; color:rgba(255,255,255,.7); margin-top:6px; letter-spacing:.06em}
+  .rule{width:36px; height:2px; margin:14px auto 0; background:linear-gradient(90deg,var(--gold2),#fff0d0)}
+  .skyline{position:absolute; left:0; right:0; bottom:0; width:100%; height:110px; z-index:1; display:block}
+  .wrap{max-width:600px; margin:-56px auto 0; padding:0 16px; position:relative; z-index:3}
+
+  /* ── カード・文字 ── */
+  .panel{background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); padding:20px; box-shadow:var(--shadow); margin-bottom:14px}
+  .kicker{font-family:var(--num); font-size:10.5px; font-weight:600; letter-spacing:.24em; color:var(--accent); text-transform:uppercase}
+  .sec-title{font-size:15px; font-weight:700; color:var(--ink); margin:2px 0 12px; letter-spacing:.04em}
+  .sec-head{display:flex; align-items:baseline; justify-content:space-between; gap:8px}
+  .step{display:flex; align-items:center; gap:10px; margin:4px 0 12px}
+  .step .no{font-family:var(--num); font-size:11px; font-weight:700; color:var(--accent); border:1px solid var(--accent); border-radius:6px; padding:0 6px; line-height:18px}
+  .step .t{font-size:13px; font-weight:700; color:var(--ink); letter-spacing:.06em}
+  .step::after{content:""; flex:1; height:1px; background:var(--line)}
+  label.lbl{font-size:12px; font-weight:500; color:var(--muted); letter-spacing:.04em; margin-bottom:6px; display:block}
+  .field{margin-bottom:14px}
+  input,select{width:100%; background:var(--field); border:1px solid var(--line); border-radius:var(--r-md); color:var(--ink);
+    padding:12px 14px; font-size:16px; min-height:48px; outline:none; font-family:inherit; transition:border-color .15s, box-shadow .15s, background .15s}
+  input::placeholder{color:var(--muted); opacity:.7}
+  input:focus,select:focus{border-color:var(--accent); box-shadow:var(--focus); background:var(--surface)}
+  input[type=checkbox]{min-height:0; width:18px; height:18px; accent-color:var(--accent)}
+  :focus-visible{outline:2px solid var(--accent); outline-offset:2px}
   input:focus-visible,select:focus-visible{outline:none}
   .row{display:flex; gap:10px}
-  .btn-gold{width:100%; padding:15px; border-radius:12px; border:1px solid var(--gold); cursor:pointer;
-    background:linear-gradient(180deg,#f6e2a4,var(--gold) 40%,var(--gold2)); color:#1a1330;
-    font-family:'Shippori Mincho B1',serif; font-weight:800; font-size:17px; letter-spacing:.28em;
-    box-shadow:0 1px 0 rgba(255,255,255,.5) inset, 0 10px 24px rgba(0,0,0,.4); transition:transform .08s, filter .15s}
-  .btn-gold:hover{filter:brightness(1.06)}
-  .btn-gold:active{transform:translateY(1px)}
-  .btn-ghost{width:100%; padding:13px; border-radius:11px; cursor:pointer; background:transparent;
-    border:1px solid var(--line); color:var(--text); font-size:14px; font-family:inherit; transition:background .15s, border-color .15s}
-  .btn-ghost:hover{background:rgba(231,197,116,.06); border-color:var(--gold2)}
-  .note{font-size:11px; color:var(--sub); line-height:1.7; margin-top:10px}
-  .err{color:var(--verm2); font-size:13px; margin-bottom:10px}
-  .save-row{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);cursor:pointer;margin-top:4px;user-select:none}
-  .save-row input{width:auto;accent-color:var(--gold)}
-  .autobox{background:rgba(231,197,116,.06);border:1px solid var(--line2);border-radius:12px;padding:14px;margin-bottom:12px}
-  details.cfg{margin-bottom:16px; border:1px solid var(--line2); border-radius:12px; background:rgba(18,13,40,.5)}
-  details.cfg summary{cursor:pointer; padding:12px 34px 12px 14px; font-size:13px; color:var(--gold); list-style:none; position:relative; line-height:1.5}
-  details.cfg summary::after{content:"";position:absolute;right:15px;top:50%;width:7px;height:7px;border:solid var(--gold2);border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg);transition:transform .2s}
-  details.cfg[open] summary::after{transform:translateY(-30%) rotate(-135deg)}
+  .row>.grow{flex:1; min-width:0}
+  .note{font-size:11.5px; color:var(--muted); line-height:1.75; margin-top:10px}
+  .note b{color:var(--ink2)}
+  .err{color:var(--warn); background:var(--warnSoft); border-radius:var(--r-sm); padding:10px 12px; font-size:13px; margin-bottom:12px}
+  .save-row{display:flex; align-items:center; gap:10px; font-size:13px; color:var(--ink2); cursor:pointer; margin-top:2px; user-select:none}
+  .pill{display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:600; border-radius:999px; padding:1px 9px; letter-spacing:.04em}
+  .pill.ok{color:var(--accent); background:var(--accentSoft)}
+  .pill.off{color:var(--warn); background:var(--warnSoft)}
+  .pill.gold{color:var(--gold); background:var(--goldSoft)}
+  .tag{display:inline-block; font-size:12px; color:var(--ink2); border:1px solid var(--line); background:var(--surface2); border-radius:6px; padding:2px 10px; margin:0 6px 6px 0}
+  .chip{display:inline-block; font-size:12px; color:var(--ink2); border:1px solid var(--line); border-radius:999px; padding:3px 11px; margin:0 6px 6px 0; background:var(--surface2)}
+  .ico{width:16px; height:16px; flex:0 0 auto; vertical-align:-3px}
+
+  /* ── ボタン ── */
+  .btn-primary{width:100%; min-height:54px; padding:14px; border-radius:var(--r-md); border:0; cursor:pointer;
+    background:linear-gradient(180deg,var(--navy3),var(--navy2)); color:#fff; font-family:inherit; font-weight:700; font-size:16px; letter-spacing:.3em; padding-left:.3em;
+    box-shadow:0 1px 0 rgba(255,255,255,.12) inset, 0 10px 24px rgba(10,22,40,.22); transition:transform .08s, filter .15s}
+  .btn-primary:hover{filter:brightness(1.12)}
+  .btn-primary:active{transform:translateY(1px)}
+  .btn-ghost{width:100%; min-height:48px; padding:12px; border-radius:var(--r-md); cursor:pointer; background:var(--surface);
+    border:1px solid var(--line); color:var(--ink); font-size:14px; font-weight:500; font-family:inherit; display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    transition:background .15s, border-color .15s; box-shadow:var(--shadow)}
+  .btn-ghost:hover{border-color:var(--accent); color:var(--accent)}
+  .linkbtn{background:none; border:0; padding:0; font:inherit; color:var(--accent); cursor:pointer; text-decoration:underline; text-underline-offset:3px}
+
+  /* ── 開閉パネル ── */
+  details.cfg{margin-bottom:14px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--surface); box-shadow:var(--shadow)}
+  details.cfg summary{cursor:pointer; padding:14px 40px 14px 16px; font-size:13.5px; font-weight:500; color:var(--ink); list-style:none; position:relative; line-height:1.5; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
   details.cfg summary::-webkit-details-marker{display:none}
-  details.cfg .body{padding:0 14px 14px}
-  /* seal */
-  .seals{display:flex;justify-content:center;gap:34px;margin-top:24px}
-  .seal-wrap{display:flex;flex-direction:column;align-items:center;gap:8px}
-  .seal{border-radius:50%; position:relative; display:grid; place-items:center;
-    background:radial-gradient(circle at 38% 30%, var(--verm2), var(--verm) 60%, #8f2e1d 100%);
-    filter:saturate(1.05); animation:stamp .75s cubic-bezier(.2,.8,.2,1) both}
-  .seal.hot{animation:stamp .75s cubic-bezier(.2,.8,.2,1) both, glow 2.6s ease-in-out 1s infinite}
-  @keyframes stamp{0%{transform:scale(1.7) rotate(-8deg);opacity:0}55%{transform:scale(.92) rotate(3deg);opacity:1}75%{transform:scale(1.04) rotate(-1.5deg)}100%{transform:scale(1) rotate(0);opacity:1}}
-  @keyframes glow{0%,100%{box-shadow:0 0 0 4px rgba(231,197,116,.16),0 10px 30px rgba(0,0,0,.5)}50%{box-shadow:0 0 0 4px rgba(231,197,116,.4),0 0 42px rgba(231,197,116,.5)}}
-  .seal .ring{position:absolute;inset:7px;border-radius:50%;border:1px solid rgba(255,225,210,.4)}
-  .seal .k{font-family:'Shippori Mincho B1',serif;color:#fff5ef;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.35)}
-  .seal .n{font-family:'Shippori Mincho B1',serif;color:#fff;font-weight:800;text-shadow:0 2px 4px rgba(0,0,0,.4)}
-  .seal .d{color:rgba(255,235,225,.8)}
-  .seal .fx{position:absolute;color:var(--star)}
-  .seal-lab{font-size:13px;color:var(--sub);letter-spacing:.08em}
-  .sec-title{font-family:'Shippori Mincho B1',serif;color:var(--gold);font-size:15px;margin-bottom:6px}
-  .hr{height:1px;background:var(--line2);margin:0}
-  .scrow{padding:10px 0;border-bottom:1px solid var(--line2)}
-  .scrow:last-child{border-bottom:none}
-  .scrow .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-  .scrow .nm{font-size:14px;color:var(--text);font-weight:500}
-  .scrow .sc{font-family:'Shippori Mincho B1',serif;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
-  .seal .n,.hcard,.tnum{font-variant-numeric:tabular-nums}
-  .track{height:5px;background:var(--field);border-radius:4px;margin:6px 0;overflow:hidden}
-  .fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--goldDim),var(--gold));animation:bar .9s ease-out both}
-  @keyframes bar{from{width:0 !important}}
-  .cmt{font-size:12.5px;color:var(--sub);line-height:1.55}
-  .chip{font-size:11.5px;color:var(--gold);border:1px solid var(--goldDim);border-radius:999px;padding:3px 10px;background:rgba(231,197,116,.08);display:inline-block;margin:0 6px 6px 0}
-  .adv{border-radius:14px;padding:18px;margin-bottom:18px;border:1px solid var(--line)}
-  .adv.hot{background:linear-gradient(180deg,#2a2148,rgba(23,17,48,.66));border-color:var(--gold);box-shadow:0 0 32px rgba(231,197,116,.16)}
-  .spinner{width:46px;height:46px;margin:0 auto;border-radius:50%;border:3px solid var(--line2);border-top-color:var(--gold);animation:spin .9s linear infinite}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  .hist{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
-  .hist::-webkit-scrollbar{height:6px}.hist::-webkit-scrollbar-thumb{background:var(--line);border-radius:9px}
-  .hcard{flex:0 0 auto;min-width:132px;text-align:left;cursor:pointer;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;color:var(--text);font-family:inherit;transition:border-color .15s, transform .15s}
-  .hcard:hover{border-color:var(--gold2)}
-  .hdel{position:absolute;top:4px;right:6px;color:var(--sub);font-size:15px;line-height:1;cursor:pointer;padding:2px 5px;border-radius:8px}
-  .hdel:hover{color:var(--verm2)}
-  .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  details.cfg summary::after{content:""; position:absolute; right:18px; top:50%; width:7px; height:7px; border:solid var(--muted); border-width:0 1.5px 1.5px 0; transform:translateY(-70%) rotate(45deg); transition:transform .2s}
+  details.cfg[open] summary::after{transform:translateY(-30%) rotate(-135deg)}
+  details.cfg .body{padding:0 16px 16px}
+  details.manual{box-shadow:none; background:var(--surface2); margin:0 0 16px; border-radius:var(--r-md)}
+  details.manual summary{font-size:13px}
+  details.manual .body{padding:0 14px 14px}
+  .mgrid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
   .mgrid>div:first-child{grid-column:1/-1}
-  .mgrid select{padding:10px 8px}
-  details.manual{margin:0 0 16px}
-  details.manual .body{padding:0 12px 12px}
-  .hhead{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--sub);letter-spacing:.1em;margin-bottom:8px}
-  .seg{display:inline-flex;border:1px solid var(--line2);border-radius:999px;overflow:hidden}
-  .seg button{background:transparent;border:0;color:var(--sub);font:inherit;font-size:11.5px;letter-spacing:.04em;padding:5px 11px;cursor:pointer}
-  .seg button[aria-pressed=true]{background:rgba(231,197,116,.14);color:var(--gold)}
-  a.src{color:var(--gold);margin-right:10px;font-size:11px;word-break:break-all}
-  footer{text-align:center;margin-top:28px;font-size:10.5px;color:var(--sub);line-height:1.7}
-  @media (prefers-reduced-motion:reduce){*{animation:none !important}}
+  .mgrid select{padding:10px 10px; background:var(--surface)}
+  .autobox{border-left:3px solid var(--accent); background:var(--accentSoft); border-radius:0 var(--r-md) var(--r-md) 0; padding:12px 14px; margin-bottom:12px; font-size:12.5px; color:var(--ink2); line-height:1.75}
+  .autobox .h{font-weight:700; color:var(--ink); font-size:13px; margin-bottom:4px; display:flex; align-items:center; gap:8px}
+
+  /* ── レポート：スコア ── */
+  .report-head{display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:6px}
+  .company-name{font-size:19px; font-weight:700; color:var(--ink); line-height:1.4; margin:2px 0 0; word-break:break-word}
+  .report-date{font-family:var(--num); font-size:11px; color:var(--muted); white-space:nowrap; padding-top:2px}
+  .gauge-main{display:flex; flex-direction:column; align-items:center; margin:12px 0 4px}
+  .gauge{position:relative; display:grid; place-items:center}
+  .gauge svg{display:block; transform:rotate(-90deg)}
+  .gauge .trk{stroke:var(--line2)}
+  .gauge .val{transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1); animation:gauge 1.1s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes gauge{from{stroke-dashoffset:var(--full)}}
+  .gauge .c{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1}
+  .gauge .v{font-family:var(--num); font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; letter-spacing:-.03em}
+  .gauge .u{font-family:var(--num); font-size:11px; color:var(--muted); margin-top:4px; letter-spacing:.06em}
+  .gauge-lab{font-size:12px; font-weight:500; color:var(--muted); letter-spacing:.12em; margin-top:8px}
+  .badge{display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; border-radius:999px; padding:4px 12px; margin-top:10px; letter-spacing:.06em}
+  .badge .en{font-family:var(--num); font-size:10px; letter-spacing:.16em; opacity:.85}
+  .badge.t1{color:var(--gold); background:var(--goldSoft)}
+  .badge.t2{color:var(--accent); background:var(--accentSoft)}
+  .badge.t3{color:var(--warn); background:var(--warnSoft)}
+  .kpis{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px}
+  .kpi{border:1px solid var(--line); background:var(--surface2); border-radius:var(--r-md); padding:12px 14px}
+  .kpi .l{font-size:11.5px; color:var(--muted); letter-spacing:.06em; display:flex; justify-content:space-between}
+  .kpi .l .w{font-family:var(--num); font-size:10.5px}
+  .kpi .v{font-family:var(--num); font-size:28px; font-weight:700; color:var(--ink); line-height:1.2; font-variant-numeric:tabular-nums; letter-spacing:-.02em}
+  .kpi .v small{font-size:11px; color:var(--muted); font-weight:500; margin-left:3px; letter-spacing:0}
+  .meter{height:4px; border-radius:4px; background:var(--line2); overflow:hidden; margin-top:6px}
+  .meter i{display:block; height:100%; border-radius:4px; background:linear-gradient(90deg,var(--navy3),var(--accent2)); animation:bar .9s ease-out both}
+  .meter i.hi{background:linear-gradient(90deg,var(--gold),var(--gold2))}
+  @keyframes bar{from{width:0 !important}}
+  .summary{font-size:13.5px; color:var(--ink2); line-height:1.8; margin:16px 0 0; padding-top:14px; border-top:1px solid var(--line2)}
+  .alert{border:1px solid var(--line); border-left:3px solid var(--warn); background:var(--surface); border-radius:0 var(--r-md) var(--r-md) 0; padding:12px 14px; font-size:12.5px; color:var(--ink2); margin-bottom:14px; box-shadow:var(--shadow)}
+  .salary{display:flex; align-items:baseline; justify-content:space-between; gap:10px; background:var(--surface2); border:1px solid var(--line); border-radius:var(--r-md); padding:10px 14px; margin:4px 0 12px; font-size:12.5px; color:var(--muted)}
+  .salary b{font-family:var(--num); font-size:22px; color:var(--ink); font-variant-numeric:tabular-nums}
+  .salary b small{font-family:var(--sans); font-size:12px; font-weight:500; margin-left:2px}
+  .body-text{font-size:13.5px; color:var(--ink2); line-height:1.8; margin:0 0 8px}
+  .bullets{margin:0; padding:0; list-style:none}
+  .bullets li{position:relative; padding-left:14px; font-size:12.5px; color:var(--muted); line-height:1.7}
+  .bullets li::before{content:""; position:absolute; left:2px; top:.75em; width:5px; height:1px; background:var(--muted)}
+  a.src{display:inline-flex; align-items:center; gap:4px; color:var(--accent); margin-right:12px; font-size:12px; text-decoration:none}
+  .aside{margin-top:12px; padding-top:12px; border-top:1px solid var(--line2); font-size:12.5px; color:var(--muted); line-height:1.7}
+  .aside.warn{color:var(--warn)}
+
+  /* ── 内訳 ── */
+  .scrow{padding:11px 0; border-bottom:1px solid var(--line2)}
+  .scrow:last-child{border-bottom:none; padding-bottom:2px}
+  .scrow .top{display:flex; justify-content:space-between; align-items:baseline; gap:8px}
+  .scrow .nm{font-size:13.5px; color:var(--ink); font-weight:500}
+  .scrow .nm .ai{color:var(--accent); font-size:11px; margin-left:4px}
+  .scrow .sc{font-family:var(--num); font-size:15px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums}
+  .scrow .sc.hi{color:var(--gold)}
+  .scrow .sc.lo{color:var(--muted)}
+  .cmt{font-size:12px; color:var(--muted); line-height:1.65; margin-top:5px}
+
+  /* ── 転職戦略 ── */
+  .adv{border-radius:var(--r-lg); padding:20px; margin-bottom:14px; border:1px solid var(--line); background:var(--surface); box-shadow:var(--shadow)}
+  .adv .head{display:flex; align-items:center; gap:10px; margin-bottom:12px; font-weight:700; font-size:15px}
+  .adv.hot{background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 70%,var(--navy3) 100%); border-color:transparent; color:#fff; box-shadow:var(--shadow2); position:relative; overflow:hidden}
+  .adv.hot::after{content:""; position:absolute; right:-40px; top:-40px; width:160px; height:160px; border-radius:50%; border:1px solid rgba(201,165,106,.35)}
+  .adv.hot .kicker{color:var(--gold2)}
+  .adv .verdict{font-size:14px; color:#f3e3c3; line-height:1.7; margin:0 0 14px}
+  .adv .st{display:flex; gap:12px; margin-bottom:14px}
+  .adv .st .n{font-family:var(--num); font-weight:700; color:var(--gold2); font-size:13px; padding-top:1px; letter-spacing:.04em}
+  .adv .st .tt{font-size:14px; font-weight:700}
+  .adv .st .dd{font-size:12.5px; color:rgba(255,255,255,.72); line-height:1.7}
+  .adv .appeal{margin-top:6px; padding-top:14px; border-top:1px solid rgba(255,255,255,.14)}
+  .adv .appeal .l{font-size:11.5px; color:rgba(255,255,255,.6); margin-bottom:8px; letter-spacing:.06em}
+  .adv .appeal .chip{background:rgba(255,255,255,.06); border-color:rgba(201,165,106,.45); color:#f3e3c3}
+  .adv .timing{margin-top:10px; font-size:12.5px; color:rgba(255,255,255,.85); display:flex; gap:8px; align-items:flex-start}
+  .adv .lockmsg{font-size:13px; color:var(--muted); line-height:1.75; margin:0}
+  .adv .lockmsg b{color:var(--ink)}
+  .lockbar{position:relative; height:6px; border-radius:6px; background:var(--line2); margin:14px 0 6px; overflow:visible}
+  .lockbar i{display:block; height:100%; border-radius:6px; background:linear-gradient(90deg,var(--navy3),var(--accent2))}
+  .lockbar .mk{position:absolute; top:-4px; width:2px; height:14px; background:var(--gold); left:85%}
+  .lockscale{display:flex; justify-content:space-between; font-family:var(--num); font-size:10.5px; color:var(--muted)}
+  .actions{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+
+  /* ── 読み込み ── */
+  .loading{text-align:center; padding:52px 20px}
+  .spinner{width:44px; height:44px; margin:0 auto; border-radius:50%; border:3px solid var(--line); border-top-color:var(--accent); animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .loading .m{margin-top:18px; font-size:15px; font-weight:700; color:var(--ink)}
+  .loading .s{font-size:12px; color:var(--muted); margin-top:4px}
+
+  /* ── 記録 ── */
+  .hhead{display:flex; justify-content:space-between; align-items:center; margin:26px 0 10px}
+  .hhead .t{font-size:12px; font-weight:700; color:var(--muted); letter-spacing:.14em}
+  .seg{display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; background:var(--surface)}
+  .seg button{background:transparent; border:0; color:var(--muted); font:inherit; font-size:11.5px; padding:5px 12px; cursor:pointer}
+  .seg button[aria-pressed=true]{background:var(--navy2); color:#fff}
+  .hist{display:flex; gap:10px; overflow-x:auto; padding:2px 2px 10px; scroll-snap-type:x proximity}
+  .hist::-webkit-scrollbar{height:6px}.hist::-webkit-scrollbar-thumb{background:var(--line); border-radius:9px}
+  .hcard{position:relative; flex:0 0 auto; width:148px; scroll-snap-align:start; text-align:left; cursor:pointer; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-md); padding:12px 14px; color:var(--ink); box-shadow:var(--shadow); transition:border-color .15s, transform .15s}
+  .hcard:hover{border-color:var(--accent); transform:translateY(-1px)}
+  .hcard .co{font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-right:16px}
+  .hcard .sc{font-family:var(--num); font-size:26px; font-weight:700; line-height:1.3; font-variant-numeric:tabular-nums; letter-spacing:-.02em}
+  .hcard .sc small{font-size:11px; color:var(--muted); font-weight:500; margin-left:2px}
+  .hcard.hi .sc{color:var(--gold)}
+  .hcard .sub{font-size:10.5px; color:var(--muted); font-family:var(--num)}
+  .hdel{position:absolute; top:6px; right:8px; color:var(--muted); font-size:16px; line-height:1; cursor:pointer; padding:2px 4px; border-radius:6px}
+  .hdel:hover{color:var(--warn); background:var(--warnSoft)}
+  footer{text-align:center; margin-top:30px; font-size:10.5px; color:var(--muted); line-height:1.8}
+  footer .en{font-family:var(--num); letter-spacing:.3em; font-size:10px}
+  @media (min-width:640px){ .hero{padding-top:calc(44px + env(safe-area-inset-top)); padding-bottom:132px} h1{font-size:36px} .panel,.adv{padding:24px} }
+  @media (prefers-reduced-motion:reduce){*{animation:none !important; transition:none !important}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="topline"></div>
-  <header>
-    <span class="star" style="left:20%;top:-2px">✦</span>
-    <span class="star" style="right:22%;top:12px;animation-delay:.8s;color:var(--gold)">✦</span>
+<header class="hero">
+  <div class="brand">
     <div class="eyebrow">ENISHI ORACLE</div>
     <h1>企業縁占</h1>
-    <div class="tag-sub">占術15種 × 現実キャリアで、会社との相性を鑑定する</div>
-  </header>
+    <div class="tag-sub">占術15種 × 現実キャリアで、企業との相性を分析</div>
+    <div class="rule"></div>
+  </div>
+  <svg class="skyline" id="skyline" viewBox="0 0 1600 110" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+</header>
+<div class="wrap">
   <main id="app"></main>
-  <footer>占術はエンタメとして、現実相性はあくまで判断材料としてご活用ください。<br>ENISHI ORACLE</footer>
+  <footer>占術はエンタメとして、現実相性はあくまで判断材料としてご活用ください。<br><span class="en">ENISHI ORACLE</span></footer>
 </div>
 
 <script>
@@ -509,71 +606,116 @@ function rate(){
 }
 
 /* ── 描画 ───────────────────── */
-function sealHTML(k,lab,score,size,big,delay){
-  const hot=score>=85,fs=big?30:22,ns=big?46:34,ds=big?12:10;
-  return `<div class="seal-wrap"><div class="seal ${hot?'hot':''}" style="width:${size}px;height:${size}px;border:2px solid ${hot?'var(--gold)':'rgba(255,210,190,.55)'};animation-delay:${delay}s"><div class="ring"></div>${hot?`<div class="fx" style="top:${big?14:9}px;font-size:${big?16:12}px">✦</div>`:''}<div style="text-align:center;line-height:1"><div class="k" style="font-size:${fs}px">${k}</div><div class="n" style="font-size:${ns}px;margin-top:2px">${score}</div><div class="d" style="font-size:${ds}px;margin-top:-2px">/ 100</div></div></div><div class="seal-lab">${lab}</div></div>`;
+/* ── アイコン（線画SVG） ── */
+const ICON={
+  gear:'<path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+  lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  unlock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.8-1.3"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  share:'<path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  building:'<path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16"/><path d="M15 9h4a1 1 0 0 1 1 1v11"/><path d="M8 8h3M8 12h3M8 16h3M3 21h18"/>',
+  link:'<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+  alert:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
+};
+const icon=(k,cls)=>`<svg class="ico ${cls||""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+
+/* ── ヘッダーの摩天楼（固定シードで毎回同じ街並み） ── */
+function drawSkyline(){
+  const svg=document.getElementById("skyline"); if(!svg) return;
+  const r=rng(20240414); let out="";
+  const layer=(fill,minH,maxH,minW,maxW,winOp,lights)=>{
+    let x=-10;
+    while(x<1610){
+      const w=minW+Math.floor(r()*(maxW-minW)), h=minH+Math.floor(r()*(maxH-minH)), y=110-h;
+      out+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
+      if(r()<.25) out+=`<rect x="${x+w/2-1}" y="${y-10}" width="2" height="10" fill="${fill}"/>`+(lights&&r()<.7?`<circle cx="${x+w/2}" cy="${y-11}" r="1.4" fill="#ff6a55" opacity=".9"/>`:"");
+      for(let wy=y+6; wy<106; wy+=7) for(let wx=x+4; wx<x+w-4; wx+=6)
+        if(r()<winOp) out+=`<rect x="${wx}" y="${wy}" width="2.4" height="3" fill="${r()<.8?"#ffd99a":"#cfe0ff"}" opacity="${(.35+r()*.6).toFixed(2)}"/>`;
+      x+=w+(r()<.3?2:0);
+    }
+  };
+  layer("#163257",40,92,16,34,.12,false);
+  layer("#0a1830",18,70,20,46,.2,true);
+  svg.innerHTML=out;
 }
-function scoreRow(nm,sc,cmt){const col=sc>=80?'var(--gold)':sc>=60?'#c9b074':'var(--sub)';return `<div class="scrow"><div class="top"><span class="nm">${esc(nm)}</span><span class="sc" style="color:${col}">${sc}</span></div><div class="track"><div class="fill" style="width:${Math.max(0,Math.min(100,sc))}%"></div></div>${cmt?`<div class="cmt">${esc(cmt)}</div>`:''}</div>`;}
+
+/* ── スコア表示 ── */
+function gauge(score,size,stroke){
+  const hi=score>=85, rr=(size-stroke)/2, C=+(2*Math.PI*rr).toFixed(1), off=+(C*(1-Math.max(0,Math.min(100,score))/100)).toFixed(1), id="g"+size+score+Math.floor(Math.random()*1e6);
+  return `<div class="gauge" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">${hi?'<stop offset="0" stop-color="#c9a56a"/><stop offset="1" stop-color="#8a6533"/>':'<stop offset="0" stop-color="#4a7cf0"/><stop offset="1" stop-color="#1d3c69"/>'}</linearGradient></defs><circle class="trk" cx="${size/2}" cy="${size/2}" r="${rr}" fill="none" stroke-width="${stroke}"/><circle class="val" cx="${size/2}" cy="${size/2}" r="${rr}" fill="none" stroke="url(#${id})" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}" style="--full:${C}"/></svg><div class="c"><div class="v" style="font-size:${Math.round(size*.3)}px">${score}</div><div class="u">/ 100</div></div></div>`;
+}
+function tier(s){return s>=85?["t1","EXCELLENT","好相性"]:s>=70?["t2","GOOD","検討の価値あり"]:["t3","CAUTION","慎重に見極め"]}
+function meter(s){return `<div class="meter"><i class="${s>=85?'hi':''}" style="width:${Math.max(0,Math.min(100,s))}%"></i></div>`}
+function scoreRow(nm,sc,cmt,ai){return `<div class="scrow"><div class="top"><span class="nm">${esc(nm)}${ai?'<span class="ai">AI補正</span>':''}</span><span class="sc ${sc>=85?'hi':sc<60?'lo':''}">${sc}</span></div>${meter(sc)}${cmt?`<div class="cmt">${esc(cmt)}</div>`:''}</div>`;}
 function opt(v,cur){return `<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(v)}</option>`;}
+function reportDate(r){const h=state.history.find(x=>x.full===r);const d=new Date(h?h.id:Date.now());return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`}
 
 function render(){
   let h="";
   if(state.loading){
-    h+=`<div class="panel" style="text-align:center;padding:48px 20px"><div class="spinner"></div><div style="font-family:'Shippori Mincho B1',serif;margin-top:20px;font-size:16px;color:var(--gold)">${esc(state.loadingMsg)}</div><div style="font-size:12px;color:var(--sub);margin-top:8px">${state.gkey?"Web検索を含むため数〜20秒ほどかかります":"端末内で計算しています（通信なし）"}</div></div>`;
+    h+=`<div class="panel loading"><div class="spinner"></div><div class="m">${esc(state.loadingMsg)}</div><div class="s">${state.gkey?"Web検索を含むため数〜20秒ほどかかります":"端末内で計算しています（通信なし）"}</div></div>`;
     app.innerHTML=h;return;
   }
   if(!state.result){
-    h+=`<details class="cfg" ${state.gkey?'':'open'} style="margin-bottom:16px">
-      <summary>⚙︎ 設定（任意）— Gemini無料キーで会社情報を自動取得</summary>
+    h+=`<details class="cfg" ${state.gkey?'':'open'}>
+      <summary>${icon("gear")}<span>設定（任意）</span><span class="pill ${state.gkey?'ok':'off'}">${state.gkey?'Gemini 有効':'オフライン'}</span></summary>
       <div class="body">
-        <label class="lbl">Gemini APIキー（端末内のみ保存）</label>
-        <input id="f_gkey" type="password" placeholder="未入力ならオフライン鑑定" value="${esc(state.gkey)}" autocomplete="off"/>
-        <label class="lbl" style="margin-top:10px">モデル</label>
+        <div class="field"><label class="lbl" for="f_gkey">Gemini APIキー（端末内のみ保存）</label>
+        <input id="f_gkey" type="password" placeholder="未入力ならオフライン鑑定" value="${esc(state.gkey)}" autocomplete="off"/></div>
+        <label class="lbl" for="f_gmodel">モデル</label>
         <select id="f_gmodel">${["gemini-2.5-flash","gemini-2.5-flash-lite","gemini-2.5-pro"].map(v=>opt(v,state.gmodel)).join("")}</select>
-        <div class="note">無料キーは <b>aistudio.google.com/apikey</b> で取得（カード不要）。${state.gkey?"<b style='color:var(--gold)'>有効</b>：会社情報を自動取得します。":"未入力でも全機能オフラインで動きます。"}<br>キーはこの端末のブラウザ内だけに保存。コードには残りません。</div>
-        <div class="note" style="margin-top:8px"><span id="f_cacheclear" style="color:var(--gold);cursor:pointer;text-decoration:underline">🧹 会社情報キャッシュを消す</span>（同じ企業の再調査は24時間キャッシュされます）</div>
+        <div class="note">無料キーは <b>aistudio.google.com/apikey</b> で取得（カード不要）。${state.gkey?"<b>有効</b>：会社情報を自動取得します。":"未入力でも全機能オフラインで動きます。"}<br>キーはこの端末のブラウザ内だけに保存。コードには残りません。</div>
+        <div class="note"><button type="button" class="linkbtn" id="f_cacheclear">会社情報キャッシュを消す</button>（同じ企業の再調査は24時間キャッシュされます）</div>
       </div>
     </details>`;
     h+=`<section class="panel">
-      <div style="margin-bottom:12px"><label class="lbl">企業名</label><input id="f_company" value="${esc(state.company)}" placeholder="例：富士ソフト株式会社"/></div>
-      <div style="margin-bottom:12px"><label class="lbl">お名前</label><input id="f_name" value="${esc(state.name)}" placeholder="ニックネーム可"/></div>
-      <div class="row" style="margin-bottom:12px"><div style="flex:1"><label class="lbl">生年月日</label><input id="f_date" type="date" value="${esc(state.date)}"/></div><div style="width:112px"><label class="lbl">生まれた時刻</label><input id="f_time" type="time" value="${esc(state.time)}"/></div></div>
-      <div class="row" style="margin-bottom:10px"><div style="flex:1"><label class="lbl">生まれた場所</label><input id="f_place" value="${esc(state.place)}" placeholder="例：市区町村（任意）"/></div><div style="width:90px"><label class="lbl">血液型</label><select id="f_blood">${["A","B","O","AB"].map(v=>opt(v,state.blood)).join("")}</select></div></div>
+      <div class="step"><span class="no">01</span><span class="t">企業</span></div>
+      <div class="field"><label class="lbl" for="f_company">企業名</label><input id="f_company" value="${esc(state.company)}" placeholder="例：富士ソフト株式会社"/></div>
+      <div class="step" style="margin-top:20px"><span class="no">02</span><span class="t">あなたのプロフィール</span></div>
+      <div class="field"><label class="lbl" for="f_name">お名前</label><input id="f_name" value="${esc(state.name)}" placeholder="ニックネーム可"/></div>
+      <div class="row field"><div class="grow"><label class="lbl" for="f_date">生年月日</label><input id="f_date" type="date" value="${esc(state.date)}"/></div><div style="width:118px"><label class="lbl" for="f_time">生まれた時刻</label><input id="f_time" type="time" value="${esc(state.time)}"/></div></div>
+      <div class="row field"><div class="grow"><label class="lbl" for="f_place">生まれた場所</label><input id="f_place" value="${esc(state.place)}" placeholder="例：市区町村（任意）"/></div><div style="width:96px"><label class="lbl" for="f_blood">血液型</label><select id="f_blood">${["A","B","O","AB"].map(v=>opt(v,state.blood)).join("")}</select></div></div>
       <label class="save-row"><input type="checkbox" id="f_savep" ${state.savep?'checked':''}/> <span>プロフィールをこの端末に保存する</span></label>
-      <div class="note" style="margin:6px 0 0">${state.savep?"この端末にのみ保存し次回自動入力します（コード・リポジトリには残りません）。":"<b style='color:var(--gold)'>本名を保存しないモード</b>：入力はこの場限り。再読み込みで消えます。"}</div>
-      <div class="hr" style="margin:14px 0 14px"></div>
-      <div class="autobox">
-        <div class="sec-title" style="margin-bottom:6px">会社の特徴は自動判定</div>
-        <div style="font-size:12.5px;color:var(--sub);line-height:1.7">業界・規模・社風、そして「<b style="color:var(--gold)">あなたが入社した場合の想定年収</b>」まで、企業名から自動で判定します。${state.gkey?"<b style='color:var(--gold)'>Gemini有効</b>：自動取得します。":"<b style='color:var(--verm2)'>未設定</b>：上の⚙︎設定でGemini無料キーを入れると自動判定。なければ下の手動指定、または中立の概算になります。"}</div>
-      </div>
-        <details class="cfg manual" ${isManualSet()?'open':''}>
-          <summary>会社の特徴を手動で指定${isManualSet()?' <span class="chip" style="margin:0 0 0 6px;padding:1px 8px">指定中</span>':''}</summary>
-          <div class="body"><div class="mgrid">${MANUAL_FIELDS.map(([k,lab,opts])=>`<div><label class="lbl" for="m_${k}">${lab}</label><select id="m_${k}" data-mk="${k}">${opts.map(v=>opt(v,state.manual[k])).join("")}</select></div>`).join("")}</div>
-          <div class="note">${state.gkey?"Geminiで取得できた項目はAIの判定が優先されます。":"キー無しでも、ここで選んだ特徴が現実相性に反映されます。"}</div></div>
-        </details>
-      ${state.error?`<div class="err">${esc(state.error)}</div>`:''}
-      <button class="btn-gold" id="btn_rate">鑑 定 す る</button>
-      <div class="note">※ 占術相性は生年月日・名前から実計算。現実相性は「あなたが入社した場合」の会社特徴・想定年収を企業名から自動判定して算出します（Gemini無料キー設定時）。</div>
+      <div class="note" style="margin-top:6px">${state.savep?"この端末にのみ保存し次回自動入力します（コード・リポジトリには残りません）。":"<b>本名を保存しないモード</b>：入力はこの場限り。再読み込みで消えます。"}</div>
+      <div class="step" style="margin-top:22px"><span class="no">03</span><span class="t">会社の特徴</span></div>
+      <div class="autobox"><div class="h">自動判定<span class="pill ${state.gkey?'ok':'off'}">${state.gkey?'Gemini 有効':'未設定'}</span></div>業界・規模・社風、そして<b>あなたが入社した場合の想定年収</b>まで、企業名から自動で判定します。${state.gkey?"":"キーが無い時は、下の手動指定か中立の概算になります。"}</div>
+      <details class="cfg manual" ${isManualSet()?'open':''}>
+        <summary><span>会社の特徴を手動で指定</span>${isManualSet()?'<span class="pill ok">指定中</span>':''}</summary>
+        <div class="body"><div class="mgrid">${MANUAL_FIELDS.map(([k,lab,opts])=>`<div><label class="lbl" for="m_${k}">${lab}</label><select id="m_${k}" data-mk="${k}">${opts.map(v=>opt(v,state.manual[k])).join("")}</select></div>`).join("")}</div>
+        <div class="note">${state.gkey?"Geminiで取得できた項目はAIの判定が優先されます。":"キー無しでも、ここで選んだ特徴が現実相性に反映されます。"}</div></div>
+      </details>
+      ${state.error?`<div class="err" role="alert">${esc(state.error)}</div>`:''}
+      <button class="btn-primary" id="btn_rate">鑑定する</button>
+      <div class="note">※ 占術相性は生年月日・名前から実計算。現実相性は「あなたが入社した場合」の会社特徴・想定年収から算出します。</div>
     </section>`;
   } else {
-    const r=state.result, hot=r.total_score>=85;
-    h+=`<section class="panel" style="text-align:center;padding:26px 18px 22px"><div style="font-size:12px;color:var(--sub);margin-bottom:6px">${esc(r.company.name)}</div>${sealHTML('縁','総合相性',r.total_score,170,true,0)}<div class="seals">${sealHTML('占','占術相性',r.uranai_score,118,false,.25)}${sealHTML('現','現実相性',r.genjitsu_score,118,false,.4)}</div>${r.summary_comment?`<p style="font-size:13.5px;color:var(--text);line-height:1.7;margin-top:22px;text-align:left">${esc(r.summary_comment)}</p>`:''}</section>`;
-    if(state.ainote) h+=`<div class="panel" style="border-color:var(--verm);padding:12px 16px"><div style="font-size:12.5px;color:var(--verm2);line-height:1.6">${esc(state.ainote)}</div></div>`;
-    h+=`<div class="panel"><div class="sec-title">会社の${r.company.ai?'情報（AI調査）':r.company.manual?'前提（手動指定）':'前提（自動概算）'}${r.company.ai?' <span style="font-size:10px;color:var(--sub);font-family:Cormorant,serif;letter-spacing:.1em">via Gemini</span>':''}</div><div style="margin-bottom:8px"><span class="chip">${esc(r.company.industry)}</span><span class="chip">${esc(r.company.scale)}</span></div>${r.company.est_salary?`<div style="font-size:14px;color:var(--text);margin:0 0 8px">入社時の想定年収（AI推定）：<b style="color:var(--gold);font-family:'Shippori Mincho B1',serif">約${r.company.est_salary}万円</b></div>`:''}<p style="font-size:13.5px;color:var(--text);line-height:1.7;margin:0 0 8px">${esc(r.company.summary)}</p>${(r.company.highlights||[]).map(x=>`<div style="font-size:12.5px;color:var(--sub);line-height:1.6">・${esc(x)}</div>`).join("")}${(r.company.sources&&r.company.sources.length)?`<div style="margin-top:8px">${r.company.sources.map(safeUrl).filter(Boolean).map((u,i)=>`<a class="src" href="${esc(u)}" target="_blank" rel="noreferrer">出典${i+1}</a>`).join("")}</div>`:''}</div>`;
-    if(r.ai_comment) h+=`<div class="panel"><div class="sec-title">AIの寸評</div><p style="font-size:13.5px;color:var(--text);line-height:1.7;margin:0">${esc(r.ai_comment)}</p></div>`;
-    h+=`<div class="panel"><div class="sec-title">占術相性の内訳（15手法）</div>${r.uranai_breakdown.map(m=>scoreRow(m.method,m.score,m.comment)).join("")}</div>`;
-    h+=`<div class="panel"><div class="sec-title">現実相性の内訳（キャリア）${r.genjitsu_ai?' <span style="font-size:10px;color:var(--star);font-family:Cormorant,serif;letter-spacing:.1em">AI補正</span>':''}</div>${r.genjitsu_breakdown.map(m=>scoreRow(m.factor+(m.aiAdj?' ✦':''),m.score,m.comment)).join("")}${r.career_reason?`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--sub);line-height:1.6">AIの判断根拠：${esc(r.career_reason)}</div>`:''}${r.genjitsu_estimate?`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);font-size:12px;color:var(--verm2);line-height:1.6">中立の概算です。「会社の特徴を手動で指定」か⚙︎設定のGemini無料キーで、この会社の実態に合わせて算出できます。</div>`:''}</div>`;
+    const r=state.result, hot=r.total_score>=85, tr=tier(r.total_score);
+    h+=`<section class="panel">
+      <div class="report-head"><div style="min-width:0"><div class="kicker">Compatibility Report</div><h2 class="company-name">${esc(r.company.name)}</h2></div><div class="report-date">${reportDate(r)}</div></div>
+      <div class="gauge-main">${gauge(r.total_score,168,12)}<div class="gauge-lab">総合相性</div><span class="badge ${tr[0]}"><span class="en">${tr[1]}</span>${tr[2]}</span></div>
+      <div class="kpis">
+        <div class="kpi"><div class="l"><span>占術相性</span><span class="w">×0.4</span></div><div class="v">${r.uranai_score}<small>/100</small></div>${meter(r.uranai_score)}</div>
+        <div class="kpi"><div class="l"><span>現実相性</span><span class="w">×0.6</span></div><div class="v">${r.genjitsu_score}<small>/100</small></div>${meter(r.genjitsu_score)}</div>
+      </div>
+      ${r.summary_comment?`<p class="summary">${esc(r.summary_comment)}</p>`:''}
+    </section>`;
+    if(state.ainote) h+=`<div class="alert" role="status">${esc(state.ainote)}</div>`;
+    h+=`<div class="panel"><div class="sec-head"><div class="sec-title">会社の${r.company.ai?'情報（AI調査）':r.company.manual?'前提（手動指定）':'前提（自動概算）'}</div>${r.company.ai?'<span class="pill ok">via Gemini</span>':''}</div><div><span class="tag">${esc(r.company.industry)}</span><span class="tag">${esc(r.company.scale)}</span></div>${r.company.est_salary?`<div class="salary"><span>入社時の想定年収（AI推定）</span><b>約${r.company.est_salary}<small>万円</small></b></div>`:''}<p class="body-text">${esc(r.company.summary)}</p>${(r.company.highlights||[]).length?`<ul class="bullets">${r.company.highlights.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:''}${(r.company.sources&&r.company.sources.length)?`<div style="margin-top:10px">${r.company.sources.map(safeUrl).filter(Boolean).map((u,i)=>`<a class="src" href="${esc(u)}" target="_blank" rel="noreferrer">${icon("link")}出典${i+1}</a>`).join("")}</div>`:''}</div>`;
+    if(r.ai_comment) h+=`<div class="panel"><div class="sec-title">AIの寸評</div><p class="body-text" style="margin:0">${esc(r.ai_comment)}</p></div>`;
+    h+=`<div class="panel"><div class="sec-head"><div class="sec-title">占術相性の内訳</div><span class="kicker">15 methods</span></div>${r.uranai_breakdown.map(m=>scoreRow(m.method,m.score,m.comment)).join("")}</div>`;
+    h+=`<div class="panel"><div class="sec-head"><div class="sec-title">現実相性の内訳（キャリア）</div>${r.genjitsu_ai?'<span class="pill ok">AI補正</span>':'<span class="kicker">5 factors</span>'}</div>${r.genjitsu_breakdown.map(m=>scoreRow(m.factor,m.score,m.comment,m.aiAdj)).join("")}${r.career_reason?`<div class="aside">AIの判断根拠：${esc(r.career_reason)}</div>`:''}${r.genjitsu_estimate?`<div class="aside warn">中立の概算です。「会社の特徴を手動で指定」か設定のGemini無料キーで、この会社の実態に合わせて算出できます。</div>`:''}</div>`;
     const a=r.tenshoku_advice;
-    h+=`<div class="adv ${hot?'hot':''}"><div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><span style="font-size:16px">${hot?'🔓':'🔒'}</span><span style="font-family:'Shippori Mincho B1',serif;color:${hot?'var(--gold)':'var(--sub)'};font-size:15px">転職活動の戦略</span></div>`;
     if(hot){
-      h+=`${a.verdict?`<p style="font-size:14px;color:var(--star);line-height:1.6;margin:0 0 12px">“${esc(a.verdict)}”</p>`:''}${a.steps.map((s,i)=>`<div style="margin-bottom:12px;display:flex;gap:8px"><span style="font-family:'Shippori Mincho B1',serif;color:var(--gold);font-weight:700">${String(i+1).padStart(2,"0")}</span><div><div style="font-size:14px;color:var(--text);font-weight:700">${esc(s.title)}</div><div style="font-size:13px;color:var(--sub);line-height:1.6">${esc(s.detail)}</div></div></div>`).join("")}<div style="margin-top:8px;padding-top:12px;border-top:1px solid var(--line2)"><div style="font-size:12px;color:var(--sub);margin-bottom:6px">アピール材料</div>${a.appeal.map(x=>`<span class="chip">${esc(x)}</span>`).join("")}</div><div style="margin-top:10px;font-size:13px;color:var(--text)">⏳ ${esc(a.timing)}</div>`;
+      h+=`<div class="adv hot"><div class="kicker">Career Strategy</div><div class="head">${icon("unlock")}<span>転職活動の戦略</span></div>${a.verdict?`<p class="verdict">${esc(a.verdict)}</p>`:''}${a.steps.map((s,i)=>`<div class="st"><span class="n">${String(i+1).padStart(2,"0")}</span><div><div class="tt">${esc(s.title)}</div><div class="dd">${esc(s.detail)}</div></div></div>`).join("")}<div class="appeal"><div class="l">アピール材料</div>${a.appeal.map(x=>`<span class="chip">${esc(x)}</span>`).join("")}</div><div class="timing">${icon("clock")}<span>${esc(a.timing)}</span></div></div>`;
     }else{
-      h+=`<p style="font-size:13px;color:var(--sub);line-height:1.7;margin:0">総合相性が <b style="color:var(--text)">85点以上</b> で、この企業向けの転職戦略が解放されます。<br>現在 <b style="color:var(--gold)">${r.total_score}点</b>（あと ${Math.max(0,85-r.total_score)}点）。</p>`;
+      const pct=Math.max(0,Math.min(100,r.total_score));
+      h+=`<div class="adv"><div class="head" style="color:var(--muted)">${icon("lock")}<span>転職活動の戦略</span></div><p class="lockmsg">総合相性が <b>85点以上</b> で、この企業向けの戦略が解放されます。現在 <b class="num">${r.total_score}点</b>（あと <span class="num">${Math.max(0,85-r.total_score)}</span>点）。</p><div class="lockbar"><i style="width:${pct}%"></i><span class="mk"></span></div><div class="lockscale"><span>0</span><span style="margin-left:auto;margin-right:12%">85</span><span>100</span></div></div>`;
     }
-    h+=`</div><div class="row"><button class="btn-ghost" id="btn_share">結果を共有</button><button class="btn-ghost" id="btn_again">別の企業を鑑定する</button></div>`;
+    h+=`<div class="actions"><button class="btn-ghost" id="btn_share">${icon("share")}結果を共有</button><button class="btn-ghost" id="btn_again">${icon("plus")}別の企業を鑑定</button></div>`;
   }
   if(state.history.length){
-    h+=`<section style="margin-top:22px"><div class="hhead"><span>鑑定の記録</span>${state.history.length>1?`<span class="seg" role="group" aria-label="並べ替え"><button data-sort="new" aria-pressed="${state.histSort!=="score"}">新しい順</button><button data-sort="score" aria-pressed="${state.histSort==="score"}">相性順</button></span>`:''}</div><div class="hist">${sortedHistory().map(x=>`<div class="hcard" role="button" tabindex="0" data-id="${x.id}" style="position:relative"><span class="hdel" data-del="${x.id}" title="削除">×</span><div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;padding-right:14px">${esc(x.company)}</div><div style="font-family:'Shippori Mincho B1',serif;font-size:22px;color:${x.total>=85?'var(--gold)':'var(--text)'}">${x.total}<span style="font-size:11px;color:var(--sub)"> /100</span></div><div style="font-size:10.5px;color:var(--sub)">占 ${x.uranai}・現 ${x.genjitsu}</div></div>`).join("")}</div></section>`;
+    h+=`<section><div class="hhead"><span class="t">鑑定の記録</span>${state.history.length>1?`<span class="seg" role="group" aria-label="並べ替え"><button data-sort="new" aria-pressed="${state.histSort!=="score"}">新しい順</button><button data-sort="score" aria-pressed="${state.histSort==="score"}">相性順</button></span>`:''}</div><div class="hist">${sortedHistory().map(x=>`<div class="hcard ${x.total>=85?'hi':''}" role="button" tabindex="0" data-id="${x.id}"><span class="hdel" data-del="${x.id}" title="削除" aria-label="削除">×</span><div class="co">${esc(x.company)}</div><div class="sc">${x.total}<small>/100</small></div><div class="sub">占 ${x.uranai} ・ 現 ${x.genjitsu}</div></div>`).join("")}</div></section>`;
   }
   app.innerHTML=h;
   const bind=(id,key)=>{const e=document.getElementById(id);if(e)e.addEventListener("input",ev=>state[key]=ev.target.value);};
@@ -592,6 +734,7 @@ function render(){
   document.querySelectorAll(".hdel").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();const id=b.dataset.del;state.history=state.history.filter(h=>String(h.id)!==String(id));LS_set("enishi_history",JSON.stringify(state.history));render();}));
   const cc=document.getElementById("f_cacheclear"); if(cc) cc.addEventListener("click",()=>{cacheClear();cc.textContent="🧹 消去しました";});
 }
+drawSkyline();
 render();
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}
 

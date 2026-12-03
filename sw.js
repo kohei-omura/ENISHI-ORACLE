@@ -1,4 +1,4 @@
-const CACHE = "enishi-v13";
+const CACHE = "enishi-v14";
 const SHELL = [
   "./",
   "./index.html",

@@ -57,7 +57,7 @@
   /* ── ヒーロー：夜の摩天楼 ── */
   .hero{position:relative; overflow:hidden; color:#fff; text-align:center;
     background:linear-gradient(180deg,#060e1c 0%,#0d2140 55%,#1a3a66 100%);
-    padding:calc(30px + env(safe-area-inset-top)) 16px 108px}
+    padding:calc(30px + env(safe-area-inset-top)) 16px 150px}
   .hero::before{content:""; position:absolute; inset:0; pointer-events:none;
     background:radial-gradient(60% 50% at 50% 100%, rgba(120,160,255,.22), transparent 70%)}
   .hero .brand{position:relative; z-index:2}
@@ -86,8 +86,12 @@
   input[type=checkbox]{min-height:0; width:18px; height:18px; accent-color:var(--accent)}
   :focus-visible{outline:2px solid var(--accent); outline-offset:2px}
   input:focus-visible,select:focus-visible{outline:none}
-  .row{display:flex; gap:10px}
-  .row>.grow{flex:1; min-width:0}
+  .row{display:grid; grid-template-columns:minmax(0,1fr) 118px; gap:10px}
+  .row.blood{grid-template-columns:minmax(0,1fr) 96px}
+  .row>div{min-width:0}
+  /* iOS Safari：日付・時刻欄は固有の最小幅を持ち、指定幅を超えてはみ出すため外観をリセット */
+  input[type=date],input[type=time]{-webkit-appearance:none; appearance:none; min-width:0; max-width:100%; display:block; text-align:left; line-height:1.4}
+  input::-webkit-date-and-time-value{text-align:left; margin:0}
   .note{font-size:11.5px; color:var(--muted); line-height:1.75; margin-top:10px}
   .note b{color:var(--ink2)}
   .err{color:var(--warn); background:var(--warnSoft); border-radius:var(--r-sm); padding:10px 12px; font-size:13px; margin-bottom:12px}
@@ -184,8 +188,7 @@
   /* ── 転職戦略 ── */
   .adv{border-radius:var(--r-lg); padding:20px; margin-bottom:14px; border:1px solid var(--line); background:var(--surface); box-shadow:var(--shadow)}
   .adv .head{display:flex; align-items:center; gap:10px; margin-bottom:12px; font-weight:700; font-size:15px}
-  .adv.hot{background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 70%,var(--navy3) 100%); border-color:transparent; color:#fff; box-shadow:var(--shadow2); position:relative; overflow:hidden}
-  .adv.hot::after{content:""; position:absolute; right:-40px; top:-40px; width:160px; height:160px; border-radius:50%; border:1px solid rgba(201,165,106,.35)}
+  .adv.hot{background:radial-gradient(circle at calc(100% + 40px) -40px, transparent 79px, rgba(201,165,106,.35) 80px, transparent 81px), linear-gradient(160deg,var(--navy) 0%,var(--navy2) 70%,var(--navy3) 100%); border-color:transparent; color:#fff; box-shadow:var(--shadow2); position:relative}
   .adv.hot .kicker{color:var(--gold2)}
   .adv .verdict{font-size:14px; color:#f3e3c3; line-height:1.7; margin:0 0 14px}
   .adv .st{display:flex; gap:12px; margin-bottom:14px}
@@ -228,9 +231,49 @@
   .hcard .sub{font-size:10.5px; color:var(--muted); font-family:var(--num)}
   .hdel{position:absolute; top:6px; right:8px; color:var(--muted); font-size:16px; line-height:1; cursor:pointer; padding:2px 4px; border-radius:6px}
   .hdel:hover{color:var(--warn); background:var(--warnSoft)}
-  footer{text-align:center; margin-top:30px; font-size:10.5px; color:var(--muted); line-height:1.8}
+  /* ── 働く人々 ── */
+  .has-crew{position:relative; margin-top:72px}
+  .has-crew.first{margin-top:0}
+  .crowd{position:absolute; left:12px; right:12px; bottom:calc(100% - 1px); display:flex; justify-content:space-around; align-items:flex-end; pointer-events:none; z-index:2}
+  .crowd.end{justify-content:flex-end; gap:6px}
+  .fig{display:block; height:62px; width:auto; overflow:visible}
+  .first>.crowd .fig{filter:drop-shadow(0 0 1.2px rgba(255,255,255,.45))}
+  @media (prefers-color-scheme:dark){ .fig{filter:drop-shadow(0 0 1.2px rgba(255,255,255,.35))} }
+  .fig.bob{animation:bob 2.4s ease-in-out infinite}
+  @keyframes bob{50%{transform:translateY(-1.5px)}}
+  .fig .swing{transform-origin:28.5px 20px; animation:swing 1.1s ease-in-out infinite}
+  @keyframes swing{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(28deg)}}
+  .fig .write{animation:bob 1.6s ease-in-out infinite}
+  .fig .flip{transform-origin:44px 20px; animation:flip 1.4s ease-in-out infinite}
+  @keyframes flip{0%,100%{transform:translateY(0) rotate(0)}45%{transform:translateY(-7px) rotate(180deg)}60%{transform:translateY(-7px) rotate(200deg)}}
+  .fig .tilt{transform-origin:28px 26px; animation:tilt 2.2s ease-in-out infinite}
+  @keyframes tilt{50%{transform:rotate(-12deg)}}
+  .fig .tap1{animation:tap .32s ease-in-out infinite alternate}
+  .fig .tap2{animation:tap .32s ease-in-out -.16s infinite alternate}
+  @keyframes tap{to{transform:translateY(-1.6px)}}
+  .fig .steam{animation:steam 2s ease-in-out infinite}
+  @keyframes steam{0%,100%{opacity:.2; transform:translateY(1px)}50%{opacity:.9; transform:translateY(-1px)}}
+  .fig .spin{transform-origin:46px 32px; animation:spin 4s linear infinite}
+  .fig .point{transform-origin:27px 19.5px; animation:point 2.6s ease-in-out infinite}
+  @keyframes point{50%{transform:rotate(-10deg)}}
+  .fig .bar{transform-box:fill-box; transform-origin:bottom; animation:grow 2.6s ease-in-out infinite}
+  .fig .b2{animation-delay:.3s}.fig .b3{animation-delay:.6s}
+  @keyframes grow{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(1)}}
+  .street{position:relative; height:62px; overflow:hidden; margin:34px -16px 0; border-bottom:1px solid var(--line)}
+  .street::after{content:""; position:absolute; left:0; right:0; bottom:0; height:6px; background:repeating-linear-gradient(90deg,var(--line) 0 22px,transparent 22px 40px); opacity:.7}
+  .walker{position:absolute; bottom:4px; animation:walkR linear infinite}
+  .walker.rev{animation-name:walkL}
+  .walker.rev .fig{transform:scaleX(-1)}
+  @keyframes walkR{from{left:-60px}to{left:100%}}
+  @keyframes walkL{from{left:100%}to{left:-60px}}
+  .walking .lg1{transform-origin:17px 35px; animation:leg .7s ease-in-out infinite alternate}
+  .walking .lg2{transform-origin:23px 35px; animation:leg .7s ease-in-out -.7s infinite alternate}
+  .walking .aml{transform-origin:11.7px 19px; animation:leg .7s ease-in-out -.7s infinite alternate}
+  .walking .amr{transform-origin:28.3px 19px; animation:leg .7s ease-in-out infinite alternate}
+  @keyframes leg{from{transform:rotate(16deg)}to{transform:rotate(-16deg)}}
+  footer{text-align:center; margin-top:18px; font-size:10.5px; color:var(--muted); line-height:1.8}
   footer .en{font-family:var(--num); letter-spacing:.3em; font-size:10px}
-  @media (min-width:640px){ .hero{padding-top:calc(44px + env(safe-area-inset-top)); padding-bottom:132px} h1{font-size:36px} .panel,.adv{padding:24px} }
+  @media (min-width:640px){ .hero{padding-top:calc(44px + env(safe-area-inset-top)); padding-bottom:160px} h1{font-size:36px} .panel,.adv{padding:24px} }
   @media (prefers-reduced-motion:reduce){*{animation:none !important; transition:none !important}}
 </style>
 </head>
@@ -620,6 +663,76 @@ const ICON={
 };
 const icon=(k,cls)=>`<svg class="ico ${cls||""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
+/* ── 働く人々（業界ごとのイラスト・線画なしのフラット調） ── */
+const SK=["#f3cfa8","#e2ab7f","#c58a5c"];
+const HAIR={short:c=>`<path d="M13.8 9.8a6.2 6.2 0 0 1 12.4-.5c-1.6-1.8-4.2-2.8-6.8-2.4-2.4.3-4.2 1.5-5.6 2.9z" fill="${c}"/>`,
+  longBack:c=>`<path d="M13.4 10a6.6 6.6 0 0 1 13.2 0v9.5h-3.2V11h-6.8v8.5h-3.2z" fill="${c}"/>`,
+  bangs:c=>`<path d="M13.9 9.4a6.1 6.1 0 0 1 12.2 0c-3.2 0-6.2-1.4-7.6-3.6-1.2 2-2.7 3.1-4.6 3.6z" fill="${c}"/>`};
+function body(o){
+  const sk=o.skin, t=o.top, st=o.stroke?` stroke="${o.stroke}" stroke-width=".7"`:"";
+  const legs=`<g class="lg1"><rect x="15" y="35" width="4.6" height="18" rx="2.2" fill="${o.pants}"/><rect x="13.8" y="51.6" width="6.4" height="3.2" rx="1.6" fill="${o.shoes||"#15151c"}"/></g><g class="lg2"><rect x="20.4" y="35" width="4.6" height="18" rx="2.2" fill="${o.pants}"/><rect x="20.2" y="51.6" width="6.4" height="3.2" rx="1.6" fill="${o.shoes||"#15151c"}"/></g>`;
+  const armL=o.armL??`<g class="aml"><rect x="9.6" y="18" width="4.2" height="15" rx="2.1" fill="${o.sleeve||t}"${st}/><circle cx="11.7" cy="33.4" r="2.1" fill="${sk}"/></g>`;
+  const armR=o.armR??`<g class="amr"><rect x="26.2" y="18" width="4.2" height="15" rx="2.1" fill="${o.sleeve||t}"${st}/><circle cx="28.3" cy="33.4" r="2.1" fill="${sk}"/></g>`;
+  return `${o.back||""}${legs}<rect x="18.4" y="13.5" width="3.2" height="4.6" fill="${sk}"/><rect x="12.5" y="17" width="15" height="20" rx="5" fill="${t}"${st}/>${o.chest||""}${armL}${armR}<circle cx="20" cy="10" r="6" fill="${sk}"/>${o.head||""}${o.front||""}`;
+}
+const svgFig=(w,inner,cls,label)=>`<svg class="fig ${cls||""}" viewBox="0 0 ${w} 56" width="${w}" height="56" role="img" aria-label="${label}">${inner}</svg>`;
+const shadow=(cx,rx)=>`<ellipse cx="${cx}" cy="55" rx="${rx}" ry="1.5" fill="rgba(0,0,0,.18)"/>`;
+const FIG={
+  office:()=>svgFig(40,shadow(20,9)+body({skin:SK[0],top:"#2e5a99",pants:"#24344f",
+    chest:`<path d="M17.2 17 20 23.5 22.8 17z" fill="#fff"/><path d="M19.3 18.6h1.4l.8 6.6-1.5 1.6-1.5-1.6z" fill="#c9a56a"/>`,
+    head:HAIR.short("#2a2230"),front:`<rect x="25" y="33.5" width="9" height="7" rx="1.2" fill="#6b4a2b"/><path d="M27.5 33.6v-1.6h4v1.6" stroke="#6b4a2b" stroke-width="1.2" fill="none"/>`}),"bob","会社員"),
+  construction:()=>svgFig(40,shadow(20,9)+body({skin:SK[1],top:"#ff8a2a",sleeve:"#3c5a85",pants:"#2f4d7a",shoes:"#6b4a2b",
+    chest:`<rect x="12.5" y="26" width="15" height="2.2" fill="#f5f5f5"/><rect x="12.5" y="30.5" width="15" height="2.2" fill="#f5f5f5"/>`,
+    head:`<path d="M13 8.8a7 7 0 0 1 14 0z" fill="#f4b400"/><rect x="11.8" y="8" width="16.4" height="2" rx="1" fill="#f4b400"/>`,
+    armR:`<g class="swing"><rect x="26.4" y="7.5" width="4.2" height="13" rx="2.1" fill="#3c5a85"/><circle cx="28.5" cy="7.6" r="2.1" fill="${SK[1]}"/><rect x="27.8" y="0.5" width="1.5" height="8" fill="#8a6533"/><rect x="25" y="0" width="7.2" height="3" rx=".8" fill="#5b6472"/></g>`}),"","建設"),
+  nurse:()=>svgFig(40,shadow(20,9)+body({skin:SK[0],top:"#f4f6fa",stroke:"#c9d1de",pants:"#2bb3a3",shoes:"#e9edf3",
+    back:HAIR.longBack("#5a3a28"),
+    chest:`<path d="M17.4 17 20 22 22.6 17z" fill="#2bb3a3"/><path d="M16.6 18c0 6.4 6.8 6.4 6.8 0" stroke="#3b4a60" stroke-width="1" fill="none"/><circle cx="20" cy="24.6" r="1.3" fill="#3b4a60"/>`,
+    head:HAIR.bangs("#5a3a28"),front:`<g class="write"><rect x="7.5" y="23" width="7.5" height="9.5" rx="1" fill="#c89b62"/><rect x="8.5" y="24.6" width="5.5" height="7" fill="#fff"/><rect x="9.4" y="26" width="3.6" height=".8" fill="#9aa6b8"/><rect x="9.4" y="28" width="2.8" height=".8" fill="#9aa6b8"/></g>`}),"","医療"),
+  chef:()=>svgFig(48,shadow(20,9)+body({skin:SK[1],top:"#ffffff",stroke:"#c9d1de",pants:"#3a4150",
+    chest:`<circle cx="18" cy="22" r=".9" fill="#9aa6b8"/><circle cx="22" cy="22" r=".9" fill="#9aa6b8"/><circle cx="18" cy="27" r=".9" fill="#9aa6b8"/><circle cx="22" cy="27" r=".9" fill="#9aa6b8"/>`,
+    head:`<g><circle cx="16.4" cy="2.6" r="3" fill="#fff" stroke="#c9d1de" stroke-width=".6"/><circle cx="23.6" cy="2.6" r="3" fill="#fff" stroke="#c9d1de" stroke-width=".6"/><circle cx="20" cy="1.8" r="3.3" fill="#fff" stroke="#c9d1de" stroke-width=".6"/><rect x="14.6" y="2.4" width="10.8" height="5.4" rx="1.2" fill="#fff"/></g>`,
+    armR:`<g><rect x="26" y="19.5" width="10" height="4.2" rx="2.1" fill="#fff" stroke="#c9d1de" stroke-width=".6"/><circle cx="36" cy="21.6" r="2.1" fill="${SK[1]}"/><rect x="37" y="21" width="4" height="1.3" rx=".6" fill="#8a96a8"/><ellipse cx="44" cy="21.8" rx="4" ry="1.5" fill="#8a96a8"/></g><g class="flip"><ellipse cx="44" cy="19.4" rx="2.6" ry="1.2" fill="#e0a040"/></g>`}),"","飲食"),
+  clerk:()=>svgFig(40,shadow(20,9)+body({skin:SK[0],top:"#1d3c69",pants:"#24344f",
+    back:HAIR.longBack("#2a2230"),
+    chest:`<rect x="13.6" y="23" width="12.8" height="15" rx="2" fill="#c9a56a"/><rect x="14.5" y="19" width="2.6" height=".9" fill="#fff"/>`,
+    head:HAIR.bangs("#2a2230"),
+    armR:`<g class="tilt"><rect x="26.2" y="18" width="4.2" height="8" rx="2.1" fill="#1d3c69"/><circle cx="28.3" cy="25" r="2.1" fill="${SK[0]}"/><rect x="27.2" y="14.5" width="5.4" height="9" rx="1.2" fill="#0c1a2e"/><rect x="28" y="15.4" width="3.8" height="7" rx=".6" fill="#8eb0ff"/></g>`}),"","販売"),
+  delivery:()=>svgFig(40,shadow(20,9)+body({skin:SK[2],top:"#8a6533",pants:"#5a4630",
+    head:`<path d="M14 8.6a6 6 0 0 1 12 0z" fill="#b4541f"/><rect x="22" y="7.4" width="7.4" height="2" rx="1" fill="#b4541f"/>`,
+    armL:"",armR:"",
+    front:`<rect x="10" y="20" width="17" height="12.5" rx="1" fill="#c89b62"/><rect x="17.3" y="20" width="2.4" height="12.5" fill="#e7c48d"/><circle cx="10.5" cy="29" r="2" fill="${SK[2]}"/><circle cx="26.5" cy="29" r="2" fill="${SK[2]}"/>`}),"","物流"),
+  farmer:()=>svgFig(40,shadow(20,9)+body({skin:SK[1],top:"#4c8b4a",pants:"#3d5f8a",
+    chest:`<rect x="14.5" y="25" width="11" height="12" rx="1.5" fill="#3d5f8a"/>`,
+    head:`<ellipse cx="20" cy="6.6" rx="10" ry="2.2" fill="#e0b65a"/><path d="M15.2 6.6a4.8 4.6 0 0 1 9.6 0z" fill="#e8c46c"/>`,
+    armL:"",armR:"",
+    front:`<rect x="10" y="25" width="20" height="9" rx="1" fill="#a0703c"/><rect x="10" y="28.5" width="20" height="1" fill="#80562b"/><circle cx="14" cy="24.4" r="2.4" fill="#d9483b"/><circle cx="19" cy="24" r="2.6" fill="#f0a030"/><circle cx="24.5" cy="24.4" r="2.4" fill="#5aa04a"/>`}),"","農業"),
+  engineer:()=>svgFig(56,`<ellipse cx="28" cy="55" rx="24" ry="1.5" fill="rgba(0,0,0,.18)"/>
+    <rect x="22.5" y="20" width="11" height="20" rx="5" fill="#3f6ab0"/><rect x="26.4" y="16.5" width="3.2" height="4.5" fill="${SK[1]}"/>
+    <circle cx="28" cy="13" r="6" fill="${SK[1]}"/>${HAIR.short("#1c1c24").replace('<path d="M13.8','<path transform="translate(8 3)" d="M13.8')}
+    <rect x="23.6" y="12" width="3.6" height="2.4" rx="1" fill="none" stroke="#1c1c24" stroke-width=".8"/><rect x="28.8" y="12" width="3.6" height="2.4" rx="1" fill="none" stroke="#1c1c24" stroke-width=".8"/>
+    <rect x="2" y="38" width="52" height="3" rx="1" fill="#8a6533"/><rect x="5" y="41" width="2.6" height="14" fill="#6b4a2b"/><rect x="48.4" y="41" width="2.6" height="14" fill="#6b4a2b"/>
+    <path d="M17 38h22l-2.2-13.5H19.2z" fill="#5b6472"/><circle cx="28" cy="31" r="1.6" fill="#8eb0ff" opacity=".8"/>
+    <circle class="tap1" cx="16.5" cy="36.4" r="2" fill="${SK[1]}"/><circle class="tap2" cx="39.5" cy="36.4" r="2" fill="${SK[1]}"/>
+    <rect x="44" y="32" width="5" height="6" rx="1" fill="#e9edf3"/><path d="M49 33.5h1.2a1.4 1.4 0 0 1 0 2.8H49" stroke="#e9edf3" stroke-width=".9" fill="none"/>
+    <path class="steam" d="M45.5 30c-1-1.5 1-2.5 0-4M47.5 30c-1-1.5 1-2.5 0-4" stroke="#9aa6b8" stroke-width=".7" fill="none" stroke-linecap="round"/>`,"","IT"),
+  factory:()=>svgFig(54,shadow(20,9)+body({skin:SK[2],top:"#2457d6",pants:"#2457d6",
+    head:HAIR.short("#2a2230")+`<rect x="13.6" y="8.2" width="12.8" height="3" rx="1.5" fill="#1d2a3d"/><circle cx="17.6" cy="9.7" r="1.8" fill="#8fd0ff"/><circle cx="22.4" cy="9.7" r="1.8" fill="#8fd0ff"/>`,
+    armR:`<g><rect x="26.2" y="20" width="10" height="4.2" rx="2.1" fill="#2457d6"/><circle cx="36.4" cy="22.1" r="2.1" fill="${SK[2]}"/><rect x="37" y="21.3" width="6" height="1.6" rx=".8" fill="#9aa6b8"/></g>`})+
+    `<g class="spin"><circle cx="46" cy="32" r="5.2" fill="#c9a56a"/>${[0,45,90,135].map(a=>`<rect x="44.6" y="25" width="2.8" height="14" rx=".6" fill="#c9a56a" transform="rotate(${a} 46 32)"/>`).join("")}<circle cx="46" cy="32" r="2" fill="#8a6533"/></g><rect x="40" y="38" width="12" height="17" rx="1" fill="#5b6472"/>`,"","製造"),
+  presenter:()=>svgFig(58,shadow(18,9)+`<g transform="translate(-2 0)">`+body({skin:SK[1],top:"#7a3e65",pants:"#24344f",
+    back:HAIR.longBack("#3a2620"),head:HAIR.bangs("#3a2620"),
+    armR:`<g class="point"><rect x="26" y="17.5" width="11" height="4" rx="2" fill="#7a3e65"/><circle cx="37" cy="19.5" r="2" fill="${SK[1]}"/></g>`})+`</g>
+    <rect x="36" y="22" width="1.4" height="33" fill="#8a6533" transform="rotate(-6 36 22)"/><rect x="52" y="22" width="1.4" height="33" fill="#8a6533" transform="rotate(6 52 22)"/>
+    <rect x="34" y="8" width="22" height="17" rx="1" fill="#fff" stroke="#c9d1de" stroke-width=".7"/>
+    <rect class="bar b1" x="37.5" y="17" width="3.4" height="6" fill="#4a7cf0"/><rect class="bar b2" x="43" y="14" width="3.4" height="9" fill="#2457d6"/><rect class="bar b3" x="48.5" y="11" width="3.4" height="12" fill="#c9a56a"/>`,"","企画"),
+};
+function crowd(names,align){return `<div class="crowd ${align||""}" aria-hidden="true">${names.map(n=>FIG[n]()).join("")}</div>`}
+function street(){
+  const W=[["delivery",24,-3,22],["office",31,-14,58],["farmer",27,-20,8],["nurse",35,-26,80],["clerk",29,-9,40]];
+  return `<div class="street" aria-hidden="true">${W.map(([n,d,dl,l],i)=>`<div class="walker ${i%2?'rev':''}" style="left:${l}%;animation-duration:${d}s;animation-delay:${dl}s">${FIG[n]().replace('class="fig','class="fig walking')}</div>`).join("")}</div>`;
+}
+
 /* ── ヘッダーの摩天楼（固定シードで毎回同じ街並み） ── */
 function drawSkyline(){
   const svg=document.getElementById("skyline"); if(!svg) return;
@@ -658,7 +771,7 @@ function render(){
     app.innerHTML=h;return;
   }
   if(!state.result){
-    h+=`<details class="cfg" ${state.gkey?'':'open'}>
+    h+=`<details class="cfg has-crew first" ${state.gkey?'':'open'}>${crowd(["office","construction","nurse","chef","clerk"])}
       <summary>${icon("gear")}<span>設定（任意）</span><span class="pill ${state.gkey?'ok':'off'}">${state.gkey?'Gemini 有効':'オフライン'}</span></summary>
       <div class="body">
         <div class="field"><label class="lbl" for="f_gkey">Gemini APIキー（端末内のみ保存）</label>
@@ -669,13 +782,13 @@ function render(){
         <div class="note"><button type="button" class="linkbtn" id="f_cacheclear">会社情報キャッシュを消す</button>（同じ企業の再調査は24時間キャッシュされます）</div>
       </div>
     </details>`;
-    h+=`<section class="panel">
+    h+=`<section class="panel has-crew">${crowd(["engineer","factory"],"end")}
       <div class="step"><span class="no">01</span><span class="t">企業</span></div>
       <div class="field"><label class="lbl" for="f_company">企業名</label><input id="f_company" value="${esc(state.company)}" placeholder="例：富士ソフト株式会社"/></div>
       <div class="step" style="margin-top:20px"><span class="no">02</span><span class="t">あなたのプロフィール</span></div>
       <div class="field"><label class="lbl" for="f_name">お名前</label><input id="f_name" value="${esc(state.name)}" placeholder="ニックネーム可"/></div>
-      <div class="row field"><div class="grow"><label class="lbl" for="f_date">生年月日</label><input id="f_date" type="date" value="${esc(state.date)}"/></div><div style="width:118px"><label class="lbl" for="f_time">生まれた時刻</label><input id="f_time" type="time" value="${esc(state.time)}"/></div></div>
-      <div class="row field"><div class="grow"><label class="lbl" for="f_place">生まれた場所</label><input id="f_place" value="${esc(state.place)}" placeholder="例：市区町村（任意）"/></div><div style="width:96px"><label class="lbl" for="f_blood">血液型</label><select id="f_blood">${["A","B","O","AB"].map(v=>opt(v,state.blood)).join("")}</select></div></div>
+      <div class="row field"><div class="grow"><label class="lbl" for="f_date">生年月日</label><input id="f_date" type="date" value="${esc(state.date)}"/></div><div><label class="lbl" for="f_time">生まれた時刻</label><input id="f_time" type="time" value="${esc(state.time)}"/></div></div>
+      <div class="row blood field"><div class="grow"><label class="lbl" for="f_place">生まれた場所</label><input id="f_place" value="${esc(state.place)}" placeholder="例：市区町村（任意）"/></div><div><label class="lbl" for="f_blood">血液型</label><select id="f_blood">${["A","B","O","AB"].map(v=>opt(v,state.blood)).join("")}</select></div></div>
       <label class="save-row"><input type="checkbox" id="f_savep" ${state.savep?'checked':''}/> <span>プロフィールをこの端末に保存する</span></label>
       <div class="note" style="margin-top:6px">${state.savep?"この端末にのみ保存し次回自動入力します（コード・リポジトリには残りません）。":"<b>本名を保存しないモード</b>：入力はこの場限り。再読み込みで消えます。"}</div>
       <div class="step" style="margin-top:22px"><span class="no">03</span><span class="t">会社の特徴</span></div>
@@ -691,7 +804,7 @@ function render(){
     </section>`;
   } else {
     const r=state.result, hot=r.total_score>=85, tr=tier(r.total_score);
-    h+=`<section class="panel">
+    h+=`<section class="panel has-crew first">${crowd(["office","construction","nurse","chef","clerk"])}
       <div class="report-head"><div style="min-width:0"><div class="kicker">Compatibility Report</div><h2 class="company-name">${esc(r.company.name)}</h2></div><div class="report-date">${reportDate(r)}</div></div>
       <div class="gauge-main">${gauge(r.total_score,168,12)}<div class="gauge-lab">総合相性</div><span class="badge ${tr[0]}"><span class="en">${tr[1]}</span>${tr[2]}</span></div>
       <div class="kpis">
@@ -703,20 +816,21 @@ function render(){
     if(state.ainote) h+=`<div class="alert" role="status">${esc(state.ainote)}</div>`;
     h+=`<div class="panel"><div class="sec-head"><div class="sec-title">会社の${r.company.ai?'情報（AI調査）':r.company.manual?'前提（手動指定）':'前提（自動概算）'}</div>${r.company.ai?'<span class="pill ok">via Gemini</span>':''}</div><div><span class="tag">${esc(r.company.industry)}</span><span class="tag">${esc(r.company.scale)}</span></div>${r.company.est_salary?`<div class="salary"><span>入社時の想定年収（AI推定）</span><b>約${r.company.est_salary}<small>万円</small></b></div>`:''}<p class="body-text">${esc(r.company.summary)}</p>${(r.company.highlights||[]).length?`<ul class="bullets">${r.company.highlights.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:''}${(r.company.sources&&r.company.sources.length)?`<div style="margin-top:10px">${r.company.sources.map(safeUrl).filter(Boolean).map((u,i)=>`<a class="src" href="${esc(u)}" target="_blank" rel="noreferrer">${icon("link")}出典${i+1}</a>`).join("")}</div>`:''}</div>`;
     if(r.ai_comment) h+=`<div class="panel"><div class="sec-title">AIの寸評</div><p class="body-text" style="margin:0">${esc(r.ai_comment)}</p></div>`;
-    h+=`<div class="panel"><div class="sec-head"><div class="sec-title">占術相性の内訳</div><span class="kicker">15 methods</span></div>${r.uranai_breakdown.map(m=>scoreRow(m.method,m.score,m.comment)).join("")}</div>`;
-    h+=`<div class="panel"><div class="sec-head"><div class="sec-title">現実相性の内訳（キャリア）</div>${r.genjitsu_ai?'<span class="pill ok">AI補正</span>':'<span class="kicker">5 factors</span>'}</div>${r.genjitsu_breakdown.map(m=>scoreRow(m.factor,m.score,m.comment,m.aiAdj)).join("")}${r.career_reason?`<div class="aside">AIの判断根拠：${esc(r.career_reason)}</div>`:''}${r.genjitsu_estimate?`<div class="aside warn">中立の概算です。「会社の特徴を手動で指定」か設定のGemini無料キーで、この会社の実態に合わせて算出できます。</div>`:''}</div>`;
+    h+=`<div class="panel has-crew">${crowd(["presenter"],"end")}<div class="sec-head"><div class="sec-title">占術相性の内訳</div><span class="kicker">15 methods</span></div>${r.uranai_breakdown.map(m=>scoreRow(m.method,m.score,m.comment)).join("")}</div>`;
+    h+=`<div class="panel has-crew">${crowd(["engineer","factory"],"end")}<div class="sec-head"><div class="sec-title">現実相性の内訳（キャリア）</div>${r.genjitsu_ai?'<span class="pill ok">AI補正</span>':'<span class="kicker">5 factors</span>'}</div>${r.genjitsu_breakdown.map(m=>scoreRow(m.factor,m.score,m.comment,m.aiAdj)).join("")}${r.career_reason?`<div class="aside">AIの判断根拠：${esc(r.career_reason)}</div>`:''}${r.genjitsu_estimate?`<div class="aside warn">中立の概算です。「会社の特徴を手動で指定」か設定のGemini無料キーで、この会社の実態に合わせて算出できます。</div>`:''}</div>`;
     const a=r.tenshoku_advice;
     if(hot){
-      h+=`<div class="adv hot"><div class="kicker">Career Strategy</div><div class="head">${icon("unlock")}<span>転職活動の戦略</span></div>${a.verdict?`<p class="verdict">${esc(a.verdict)}</p>`:''}${a.steps.map((s,i)=>`<div class="st"><span class="n">${String(i+1).padStart(2,"0")}</span><div><div class="tt">${esc(s.title)}</div><div class="dd">${esc(s.detail)}</div></div></div>`).join("")}<div class="appeal"><div class="l">アピール材料</div>${a.appeal.map(x=>`<span class="chip">${esc(x)}</span>`).join("")}</div><div class="timing">${icon("clock")}<span>${esc(a.timing)}</span></div></div>`;
+      h+=`<div class="adv hot has-crew">${crowd(["office","clerk","delivery"],"end")}<div class="kicker">Career Strategy</div><div class="head">${icon("unlock")}<span>転職活動の戦略</span></div>${a.verdict?`<p class="verdict">${esc(a.verdict)}</p>`:''}${a.steps.map((s,i)=>`<div class="st"><span class="n">${String(i+1).padStart(2,"0")}</span><div><div class="tt">${esc(s.title)}</div><div class="dd">${esc(s.detail)}</div></div></div>`).join("")}<div class="appeal"><div class="l">アピール材料</div>${a.appeal.map(x=>`<span class="chip">${esc(x)}</span>`).join("")}</div><div class="timing">${icon("clock")}<span>${esc(a.timing)}</span></div></div>`;
     }else{
       const pct=Math.max(0,Math.min(100,r.total_score));
-      h+=`<div class="adv"><div class="head" style="color:var(--muted)">${icon("lock")}<span>転職活動の戦略</span></div><p class="lockmsg">総合相性が <b>85点以上</b> で、この企業向けの戦略が解放されます。現在 <b class="num">${r.total_score}点</b>（あと <span class="num">${Math.max(0,85-r.total_score)}</span>点）。</p><div class="lockbar"><i style="width:${pct}%"></i><span class="mk"></span></div><div class="lockscale"><span>0</span><span style="margin-left:auto;margin-right:12%">85</span><span>100</span></div></div>`;
+      h+=`<div class="adv has-crew">${crowd(["farmer","delivery"],"end")}<div class="head" style="color:var(--muted)">${icon("lock")}<span>転職活動の戦略</span></div><p class="lockmsg">総合相性が <b>85点以上</b> で、この企業向けの戦略が解放されます。現在 <b class="num">${r.total_score}点</b>（あと <span class="num">${Math.max(0,85-r.total_score)}</span>点）。</p><div class="lockbar"><i style="width:${pct}%"></i><span class="mk"></span></div><div class="lockscale"><span>0</span><span style="margin-left:auto;margin-right:12%">85</span><span>100</span></div></div>`;
     }
     h+=`<div class="actions"><button class="btn-ghost" id="btn_share">${icon("share")}結果を共有</button><button class="btn-ghost" id="btn_again">${icon("plus")}別の企業を鑑定</button></div>`;
   }
   if(state.history.length){
     h+=`<section><div class="hhead"><span class="t">鑑定の記録</span>${state.history.length>1?`<span class="seg" role="group" aria-label="並べ替え"><button data-sort="new" aria-pressed="${state.histSort!=="score"}">新しい順</button><button data-sort="score" aria-pressed="${state.histSort==="score"}">相性順</button></span>`:''}</div><div class="hist">${sortedHistory().map(x=>`<div class="hcard ${x.total>=85?'hi':''}" role="button" tabindex="0" data-id="${x.id}"><span class="hdel" data-del="${x.id}" title="削除" aria-label="削除">×</span><div class="co">${esc(x.company)}</div><div class="sc">${x.total}<small>/100</small></div><div class="sub">占 ${x.uranai} ・ 現 ${x.genjitsu}</div></div>`).join("")}</div></section>`;
   }
+  h+=street();
   app.innerHTML=h;
   const bind=(id,key)=>{const e=document.getElementById(id);if(e)e.addEventListener("input",ev=>state[key]=ev.target.value);};
   ["company","name","date","time","place","blood"].forEach(k=>bind("f_"+k,k));

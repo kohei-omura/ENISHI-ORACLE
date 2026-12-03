@@ -145,6 +145,28 @@ function ok(v, msg) { if (!v) throw new Error(msg || "falseでした"); }
     await p.reload(); eq(await names(), ["2", "1", "3"], "並べ替えは保存される");
     await p.evaluate(() => localStorage.clear()); await p.close();
   });
+
+  console.log("レイアウト");
+  await t("スマホ幅(375px)で入力欄がカードからはみ出さない", async () => {
+    const p = await browser.newPage({ viewport: { width: 375, height: 812 } });
+    await p.goto(base); await p.fill("#f_date", "1993-04-14"); await p.fill("#f_time", "06:18");
+    const bad = await p.evaluate(() => {
+      const out = [];
+      document.querySelectorAll(".panel input, .panel select, details.cfg input, details.cfg select").forEach(el => {
+        const box = el.closest(".panel,details.cfg").getBoundingClientRect(), r = el.getBoundingClientRect();
+        if (r.width && (r.right > box.right - 1 || r.left < box.left + 1)) out.push(el.id || el.type);
+      });
+      if (document.documentElement.scrollWidth > innerWidth) out.push("横スクロール");
+      return out;
+    });
+    eq(bad, []); await p.close();
+  });
+  await t("働く人々のイラストが表示され、横スクロールを生まない", async () => {
+    const p = await browser.newPage({ viewport: { width: 375, height: 812 } });
+    await p.goto(base);
+    const r = await p.evaluate(() => [document.querySelectorAll(".crowd .fig").length, document.querySelectorAll(".street .walker").length, document.documentElement.scrollWidth > innerWidth]);
+    ok(r[0] >= 5 && r[1] >= 3, "人物が足りない: " + r); eq(r[2], false); await p.close();
+  });
   await t("ページエラーが出ていない", async () => eq(errors, []));
 
   await browser.close(); server.close();

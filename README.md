@@ -10,7 +10,7 @@ enishi/
 ├─ index.html      … アプリ本体（バニラJS・ビルド不要・通信なし）
 ├─ manifest.json   … PWA設定
 ├─ sw.js           … オフライン用 Service Worker
-├─ *.png           … アイコン一式（縁の御朱印・ルート直下に置く）
+├─ *.png           … アイコン一式（夜の摩天楼×縁・ルート直下に置く）
 ├─ tests/          … 自動テスト（npm test）
 └─ README.md
 ```

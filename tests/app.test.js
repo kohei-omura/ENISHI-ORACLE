@@ -167,6 +167,50 @@ function ok(v, msg) { if (!v) throw new Error(msg || "falseでした"); }
     const r = await p.evaluate(() => [document.querySelectorAll(".crowd .fig").length, document.querySelectorAll(".street .walker").length, document.documentElement.scrollWidth > innerWidth]);
     ok(r[0] >= 5 && r[1] >= 3, "人物が足りない: " + r); eq(r[2], false); await p.close();
   });
+  await t("Geminiキー設定時(設定欄が閉じた状態)でも一番上の人物が見える", async () => {
+    const p = await browser.newPage({ viewport: { width: 393, height: 852 } }); await p.goto(base);
+    eq(await p.evaluate(() => { state.gkey = "dummy"; render(); return [...document.querySelectorAll(".first .fig")].filter(f => f.checkVisibility()).length; }), 5);
+    await p.close();
+  });
+  await t("鑑定後は総合点が画面内に見える", async () => {
+    const p = await browser.newPage({ viewport: { width: 393, height: 852 } }); await p.goto(base);
+    await p.fill("#f_company", "縁結び"); await p.fill("#f_name", "テ"); await p.fill("#f_date", "1993-04-14");
+    await p.click("#btn_rate"); await p.waitForSelector(".gauge .v");
+    ok(await p.evaluate(() => { const r = document.querySelector(".gauge .v").getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }), "総合点が画面外");
+    await p.close();
+  });
+  await t("動く人物がレイアウト再計算を起こさず、画面外では停止する", async () => {
+    const c = await browser.newContext({ viewport: { width: 393, height: 852 }, serviceWorkers: "block" });
+    await c.route(/fonts\./, r => r.abort());
+    const p = await c.newPage(); await p.goto(base); await p.waitForTimeout(500);
+    const cdp = await c.newCDPSession(p); await cdp.send("Performance.enable");
+    const n = async () => (await cdp.send("Performance.getMetrics")).metrics.find(m => m.name === "LayoutCount").value;
+    const pos = () => p.evaluate(() => getComputedStyle(document.querySelector(".fig .swing")).transform);
+    const a = await n(); await p.waitForTimeout(1000); const used = await n() - a; // 計測中は値を読まない（読むこと自体が再計算を起こすため）
+    ok(used <= 3, `レイアウト再計算が多い: 1秒に${used}回`);
+    const seen = new Set(); for (let i = 0; i < 4; i++) { seen.add(await pos()); await p.waitForTimeout(130); }
+    ok(seen.size > 1, "画面内の人物が動いていない");
+    ok(await p.evaluate(() => document.querySelector(".street").classList.contains("paused")), "画面外でも動いている");
+    await p.evaluate(() => scrollTo(0, 1e5)); await p.waitForTimeout(400);
+    const w = () => p.evaluate(() => document.querySelector(".walker").getBoundingClientRect().left);
+    const l = await w(); await p.waitForTimeout(400); ok(l !== await w(), "歩行が動いていない"); await c.close();
+  });
+  await t("結果画像：1080×1440のPNGが保存され、描く文字に名前・生年月日が無い", async () => {
+    const p = await fresh(); await p.click("#btn_rate"); await p.waitForSelector("#btn_image");
+    await p.evaluate(() => { window.drawn = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (s, ...a) { drawn.push(s); return f.call(this, s, ...a); }; });
+    const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#btn_image")]);
+    const buf = fs.readFileSync(await dl.path());
+    eq([buf.readUInt32BE(16), buf.readUInt32BE(20)], [1080, 1440]);
+    const s = (await p.evaluate(() => drawn)).join("|");
+    ok(s.includes("縁結び株式会社"), "社名が無い"); ok(!s.includes("テスト") && !s.includes("1993"), "個人情報が描かれている"); await p.close();
+  });
+  await t("Service Worker：オフラインで開け、オンラインでは最新の画面を出す", async () => {
+    const c = await browser.newContext(); const p = await c.newPage(); await p.goto(base);
+    await p.evaluate(() => navigator.serviceWorker.ready); await p.reload();
+    await c.route(/index\.html\?new/, r => r.fulfill({ contentType: "text/html; charset=utf-8", body: "<h1>最新版</h1>" }));
+    await p.goto(base + "index.html?new=1"); eq(await p.textContent("h1"), "最新版");
+    await p.goto(base); await c.setOffline(true); await p.reload(); await p.waitForSelector("#btn_rate"); await c.close();
+  });
   await t("ページエラーが出ていない", async () => eq(errors, []));
 
   await browser.close(); server.close();

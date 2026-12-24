@@ -7,8 +7,8 @@
 <meta name="description" content="占術15種 × 現実キャリアで、企業との相性を分析する" />
 <link rel="manifest" href="./manifest.json" />
 <meta name="theme-color" content="#0a1628" />
-<link rel="icon" type="image/png" href="./favicon-64.png" />
-<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+<link rel="icon" type="image/png" href="./favicon-64.png?v=2" />
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=2" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -133,6 +133,20 @@
   .mgrid select{padding:10px 10px; background:var(--surface)}
   .autobox{border-left:3px solid var(--accent); background:var(--accentSoft); border-radius:0 var(--r-md) var(--r-md) 0; padding:12px 14px; margin-bottom:12px; font-size:12.5px; color:var(--ink2); line-height:1.75}
   .autobox .h{font-weight:700; color:var(--ink); font-size:13px; margin-bottom:4px; display:flex; align-items:center; gap:8px}
+
+  /* ── 引き継ぎ ── */
+  .movecard{background:var(--surface); border:1px solid var(--accent); border-radius:var(--r-lg); padding:16px; margin-bottom:12px; box-shadow:var(--shadow)}
+  .movebox{margin-top:16px; padding-top:14px; border-top:1px solid var(--line)}
+  .mt{font-size:13.5px; font-weight:700}
+  .movecard p,.movebox p,.movebox ol{font-size:12px; color:var(--muted); line-height:1.75; margin:4px 0 10px}
+  .movebox ol{padding-left:1.5em; color:var(--ink2)} .movebox p b{color:var(--ink2)}
+  .mb{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px}
+  .mb .btn-ghost{font-size:13px; padding:10px 6px; box-shadow:none}
+  .movecard .go{background:var(--navy2); color:#fff; border-color:transparent}
+  .movecard .mb{grid-template-columns:1fr auto; margin:0} .movecard .mb .btn-ghost:last-child{padding:10px 18px}
+  textarea{width:100%; background:var(--field); color:var(--ink); border:1px solid var(--line); border-radius:var(--r-md); padding:10px; font:16px/1.5 var(--sans); margin:10px 0}
+  #toast{position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); z-index:20; width:max-content; max-width:min(92vw,480px); transform:translate(-50%,20px); opacity:0; pointer-events:none; background:#0c1a2e; color:#fff; border:1px solid rgba(255,255,255,.18); border-radius:var(--r-md); padding:12px 16px; font-size:13px; line-height:1.6; box-shadow:var(--shadow2); transition:opacity .2s, transform .2s}
+  #toast.on{opacity:1; transform:translate(-50%,0)}
 
   /* ── レポート：スコア ── */
   .report-head{display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:6px}
@@ -891,6 +905,88 @@ async function saveImage(btn){
   btn.disabled=false; btn.innerHTML=keep; if(msg){btn.textContent=msg;setTimeout(()=>{btn.innerHTML=keep;},2500);}
 }
 
+/* MOVE-BEGIN ---------- 引き継ぎコード（ヒキツギ） ----------
+   ホーム画面アプリを入れ直す時に、端末の保存データ（トークン・設定・記録）を、
+   端末内のクリップボードだけで新しいアプリへ丸ごと運ぶ。ファイルにも外部にも出さない。
+   使い方: window.Move = createMove({appName, codePrefix, keyPrefixes, isFresh, notify}); Move.renderBar('movebar'); */
+(function(root){
+  'use strict';
+  function b64e(s){ return btoa(unescape(encodeURIComponent(s))); }
+  function b64d(s){ return decodeURIComponent(escape(atob(s))); }
+  function createMove(o){
+    o = o || {};
+    var P = o.codePrefix || 'APP-MOVE1:', KP = o.keyPrefixes || [], name = o.appName || 'アプリ';
+    var note = o.notify || function(m){ try{ alert(m); }catch(e){} };
+    var ls = o.storage || root.localStorage;
+    function ours(k){ return !!k && KP.some(function(p){ return k.indexOf(p) === 0; }); }
+    function snapshot(){ var st = {}; for (var i = 0; i < ls.length; i++){ var k = ls.key(i); if (ours(k)) st[k] = ls.getItem(k); } return st; }
+    function code(){ return P + b64e(JSON.stringify({ at: new Date().toISOString(), store: snapshot() })); }
+    function parse(raw){
+      raw = String(raw || ''); var i = raw.indexOf(P); if (i < 0) return null;
+      try{ var d = JSON.parse(b64d(raw.slice(i + P.length).replace(/\s/g, '')));
+           return d && d.store && typeof d.store === 'object' ? d : null; }catch(e){ return null; }
+    }
+    function apply(raw){
+      var d = parse(raw); if (!d) return 0; var n = 0;
+      Object.keys(d.store).forEach(function(k){
+        if (!ours(k) || typeof d.store[k] !== 'string') return;
+        try{ ls.setItem(k, d.store[k]); n++; }catch(e){}
+      });
+      return n;
+    }
+    function copyFallback(t){
+      try{ var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', '');
+           ta.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(ta);
+           ta.select(); ta.setSelectionRange(0, t.length); var ok = document.execCommand('copy'); ta.remove(); return ok; }
+      catch(e){ return false; }
+    }
+    function copy(){
+      var c = code(), n = Object.keys(parse(c).store).length;
+      if (!n){ note('このアプリには、まだ引き継ぐデータがありません'); return; }
+      var done = function(ok){ note(ok ? ('引き継ぎコードをコピーしました（' + n + '項目）。新しいアプリで「貼り付けて引き継ぐ」を押してください') : 'コピーできませんでした'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(c).then(function(){ done(true); }, function(){ done(copyFallback(c)); });
+      else done(copyFallback(c));
+    }
+    function paste(taId){
+      var ta = taId && document.getElementById(taId), typed = ta && ta.value.trim();
+      var read = typed ? Promise.resolve(typed)
+        : (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText().catch(function(){ return ''; }) : Promise.resolve(''));
+      return read.then(function(raw){
+        var n = apply(raw);
+        if (!n){ if (ta){ ta.style.display = ''; ta.focus(); } note('引き継ぎコードが見つかりません。下の欄に長押しで貼り付けてから、もう一度押してください'); return 0; }
+        var clear = (navigator.clipboard && navigator.clipboard.writeText) ? navigator.clipboard.writeText('').catch(function(){}) : Promise.resolve();
+        return clear.then(function(){ note('引き継ぎました（' + n + '項目）。読み込み直します'); setTimeout(function(){ location.reload(); }, 1200); return n; });
+      });
+    }
+    function renderBar(elId){
+      var el = document.getElementById(elId || 'movebar'); if (!el) return;
+      var fresh = false; try{ fresh = (o.isFresh ? o.isFresh() : !Object.keys(snapshot()).length) && !sessionStorage.getItem(P + 'off'); }catch(e){}
+      if (!fresh){ el.innerHTML = ''; return; }
+      var id = (elId || 'movebar') + '_ta';
+      el.innerHTML = '<div class="movecard"><div class="mt">前のアプリから引き継ぎますか？</div>'
+        + '<p>前の' + name + 'の「設定」→「引き継ぎコードをコピー」を押してから、ここで貼り付けると、Geminiキー・鑑定の記録・設定がそのまま戻ります。</p>'
+        + '<div class="mb"><button class="btn-ghost go" data-move="paste">貼り付けて引き継ぐ</button><button class="btn-ghost" data-move="close">閉じる</button></div>'
+        + '<textarea id="' + id + '" rows="3" aria-label="引き継ぎコード" placeholder="自動で読めない時は、ここに長押しで貼り付け" style="display:none"></textarea></div>';
+      el.querySelector('[data-move=paste]').onclick = function(){ paste(id); };
+      el.querySelector('[data-move=close]').onclick = function(){ try{ sessionStorage.setItem(P + 'off', '1'); }catch(e){} renderBar(elId); };
+    }
+    return { code: code, parse: parse, apply: apply, copy: copy, paste: paste, renderBar: renderBar, snapshot: snapshot };
+  }
+  root.createMove = createMove;
+})(typeof window !== 'undefined' ? window : globalThis);
+/* MOVE-END */
+
+function toast(m){
+  let t=document.getElementById("toast"); if(!t){t=document.createElement("div");t.id="toast";t.setAttribute("role","status");document.body.appendChild(t);}
+  t.textContent=m; t.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove("on"),5000);
+}
+/* 引き継ぎの案内は、ホーム画面アプリとして開いた「空のアプリ」だけに出す（Safari側で誤って貼り付けるのを防ぐ） */
+const isHomeApp=()=>navigator.standalone===true||matchMedia("(display-mode:standalone)").matches;
+window.Move=createMove({
+  appName:"企業縁占", codePrefix:"ENISHI-MOVE1:", keyPrefixes:["enishi_"], notify:toast,
+  isFresh:()=>isHomeApp()&&!state.gkey&&!state.history.length&&!LS_get("enishi_profile",""),
+});
+
 /* 画面内の人物だけを動かす */
 const crewIO="IntersectionObserver" in window?new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle("paused",!e.isIntersecting)),{rootMargin:"40px"}):null;
 function watchCrew(){ if(!crewIO) return; crewIO.disconnect(); document.querySelectorAll(".crowd,.street,.skyline").forEach(e=>crewIO.observe(e)); }
@@ -902,7 +998,7 @@ function render(){
     app.innerHTML=h;return;
   }
   if(!state.result){
-    h+=`<div class="has-crew first">${crowd(["office","construction","nurse","chef","clerk"])}<details class="cfg" ${state.gkey?'':'open'}>
+    h+=`<div class="has-crew first">${crowd(["office","construction","nurse","chef","clerk"])}<div id="movebar"></div><details class="cfg" ${state.gkey?'':'open'}>
       <summary>${icon("gear")}<span>設定（任意）</span><span class="pill ${state.gkey?'ok':'off'}">${state.gkey?'Gemini 有効':'オフライン'}</span></summary>
       <div class="body">
         <div class="field"><label class="lbl" for="f_gkey">Gemini APIキー（端末内のみ保存）</label>
@@ -911,6 +1007,14 @@ function render(){
         <select id="f_gmodel">${["gemini-2.5-flash","gemini-2.5-flash-lite","gemini-2.5-pro"].map(v=>opt(v,state.gmodel)).join("")}</select>
         <div class="note">無料キーは <b>aistudio.google.com/apikey</b> で取得（カード不要）。${state.gkey?"<b>有効</b>：会社情報を自動取得します。":"未入力でも全機能オフラインで動きます。"}<br>キーはこの端末のブラウザ内だけに保存。コードには残りません。</div>
         <div class="note"><button type="button" class="linkbtn" id="f_cacheclear">会社情報キャッシュを消す</button>（同じ企業の再調査は24時間キャッシュされます）</div>
+        <div class="movebox">
+          <div class="mt">アプリの入れ直し（引き継ぎ）</div>
+          <p>アイコンを新しくする時など、ホーム画面に追加し直しても、Geminiキー・鑑定の記録・設定をそのまま運べます。</p>
+          <ol><li>ここで「コピー」を押す</li><li>Safariで開いて「ホーム画面に追加」</li><li>新しいアプリで「貼り付け」を押す</li><li>中身が戻ったのを確かめて、古いアプリを削除</li></ol>
+          <div class="mb"><button type="button" class="btn-ghost" id="mv_copy">引き継ぎコードをコピー</button><button type="button" class="btn-ghost" id="mv_paste">貼り付けて引き継ぐ</button></div>
+          <textarea id="mv_ta" rows="3" aria-label="引き継ぎコード" placeholder="自動で読めない時は、ここに長押しで貼り付けてから「貼り付けて引き継ぐ」" style="display:none"></textarea>
+          <p>コードにはGeminiキーが入ります。<b>LINEやメールなどには貼らないでください。</b></p>
+        </div>
       </div>
     </details></div>`;
     h+=`<section class="panel has-crew">${crowd(["engineer","factory"],"end")}
@@ -981,6 +1085,9 @@ function render(){
   const openH=c=>{const x=state.history.find(h=>h.id==c.dataset.id);if(x){state.result=x.full;state.ainote="";window.scrollTo({top:0,behavior:"smooth"});render();}};
   document.querySelectorAll(".hcard").forEach(c=>c.querySelector(".hopen").addEventListener("click",()=>openH(c)));
   document.querySelectorAll(".hdel").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();const id=b.dataset.del;state.history=state.history.filter(h=>String(h.id)!==String(id));LS_set("enishi_history",JSON.stringify(state.history));render();}));
+  Move.renderBar("movebar");
+  const mc=document.getElementById("mv_copy"); if(mc) mc.addEventListener("click",()=>Move.copy());
+  const mp=document.getElementById("mv_paste"); if(mp) mp.addEventListener("click",()=>Move.paste("mv_ta"));
   const cc=document.getElementById("f_cacheclear"); if(cc) cc.addEventListener("click",()=>{cacheClear();cc.textContent="🧹 消去しました";});
 }
 drawSkyline();

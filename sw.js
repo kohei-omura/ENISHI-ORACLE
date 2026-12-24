@@ -1,16 +1,16 @@
 // 企業縁占 Service Worker
 // 画面(HTML)：最新を優先し、遅い・圏外の時は保存済みを表示 ／ 画像・フォント：保存済みを優先
-const CACHE = "enishi-v15";
+const CACHE = "enishi-v16";
 const FONTS = "enishi-fonts-v1"; // アプリ更新でも消さない（再ダウンロードを防ぐ）
 const SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./maskable-512.png",
-  "./apple-touch-icon.png",
-  "./favicon-64.png",
+  "./icon-192.png?v=2",
+  "./icon-512.png?v=2",
+  "./maskable-512.png?v=2",
+  "./apple-touch-icon.png?v=2",
+  "./favicon-64.png?v=2",
 ];
 const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 const NAV_TIMEOUT = 2500;

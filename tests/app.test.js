@@ -36,12 +36,12 @@ function ok(v, msg) { if (!v) throw new Error(msg || "falseでした"); }
   console.log("資産・PWA");
   await t("index/manifest/sw が参照するローカル画像がすべて存在する", async () => {
     const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-    const refs = [...html.matchAll(/href="(\.?\/?[^"]+\.png)"/g)].map(m => m[1]);
+    const refs = [...html.matchAll(/href="(\.?\/?[^"]+\.png(?:\?[^"]*)?)"/g)].map(m => m[1]);
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
     man.icons.forEach(i => refs.push(i.src));
     const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
     [...sw.matchAll(/"(\.\/[^"]+)"/g)].forEach(m => { if (m[1] !== "./") refs.push(m[1]); });
-    const missing = refs.filter(r => !fs.existsSync(path.join(ROOT, r)));
+    const missing = refs.filter(r => !fs.existsSync(path.join(ROOT, r.split("?")[0])));
     eq(missing, [], "存在しない参照");
   });
   await t("Service Worker がインストールまで成功する", async () => {
@@ -210,6 +210,39 @@ function ok(v, msg) { if (!v) throw new Error(msg || "falseでした"); }
     await c.route(/index\.html\?new/, r => r.fulfill({ contentType: "text/html; charset=utf-8", body: "<h1>最新版</h1>" }));
     await p.goto(base + "index.html?new=1"); eq(await p.textContent("h1"), "最新版");
     await p.goto(base); await c.setOffline(true); await p.reload(); await p.waitForSelector("#btn_rate"); await c.close();
+  });
+  await t("引き継ぎ：古いアプリ→空の新しいアプリへ、キー・記録・設定がすべて戻る", async () => {
+    const app = async () => { const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: 393, height: 852 } });
+      await c.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base.slice(0, -1) });
+      await c.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true })); const p = await c.newPage(); await p.goto(base); return p; };
+    const dump = p => p.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith("enishi_")).sort().map(k => [k, localStorage.getItem(k)])));
+    const old = await app();
+    await old.fill("#f_gkey", "TEST-KEY-🔑"); await old.check("#f_savep"); await old.fill("#f_company", "縁結び商事"); await old.fill("#f_name", "テスト"); await old.fill("#f_date", "1993-04-14");
+    await old.evaluate(() => { localStorage.setItem("other_app_token", "x"); state.gkey = ""; }); await old.click("#btn_rate"); await old.waitForSelector("#btn_again"); await old.click("#btn_again");
+    eq(await old.evaluate(() => { state.gkey = LS_get("enishi_gkey", ""); render(); return document.getElementById("movebar").innerHTML; }), "", "中身のあるアプリには案内を出さない");
+    await old.click("details.cfg summary"); await old.click("#mv_copy"); await old.waitForSelector("#toast.on");
+    const code = await old.evaluate(() => navigator.clipboard.readText()), before = await dump(old);
+    ok(!("other_app_token" in (await old.evaluate(c => Move.parse(c).store, code))), "別アプリのデータが混ざった");
+    const neu = await app(); eq(await dump(neu), {}); await neu.evaluate(c => navigator.clipboard.writeText(c), code);
+    await Promise.all([neu.waitForEvent("load"), neu.click("#movebar [data-move=paste]")]);
+    const after = await dump(neu); eq(after, before); ok(Object.keys(after).length >= 4, "項目が少ない");
+    eq(await neu.evaluate(() => [state.gkey, state.history.length, state.name, navigator.clipboard ? 1 : 0]), ["TEST-KEY-🔑", 1, "テスト", 1]);
+    eq(await neu.evaluate(() => navigator.clipboard.readText()), "", "クリップボードに残っている");
+    eq(await neu.evaluate(() => [Move.apply("ただの文章"), Move.apply("ENISHI-MOVE1:壊れ"), Move.apply(Move.code().replace("ENISHI", "FXNAVI"))]), [0, 0, 0]);
+    await old.context().close(); await neu.context().close();
+  });
+  await t("引き継ぎ：Safari等の普通の画面では案内を出さず、貼り付け失敗時は入力欄が出る", async () => {
+    const p = await browser.newPage(); await p.goto(base); eq(await p.innerHTML("#movebar"), "");
+    await p.click("#mv_paste"); await p.waitForSelector("#mv_ta", { state: "visible" });
+    await p.fill("#mv_ta", await p.evaluate(() => { localStorage.setItem("enishi_gmodel", "gemini-2.5-pro"); const c = Move.code(); localStorage.clear(); return "長押しで貼り付け " + c; }));
+    await Promise.all([p.waitForEvent("load"), p.click("#mv_paste")]); eq(await p.evaluate(() => state.gmodel), "gemini-2.5-pro"); await p.close();
+  });
+  await t("アイコン：参照先がすべて存在し、宣言どおりの大きさ・不透明", async () => {
+    const root = require("path").join(__dirname, ".."), rd = f => fs.readFileSync(root + "/" + f.replace("./", "").split("?")[0]);
+    const list = JSON.parse(rd("manifest.json")).icons.map(i => [i.src, +i.sizes.split("x")[0]]);
+    const html = String(rd("index.html")); list.push([html.match(/apple-touch-icon"[^>]*href="([^"]+)/)[1], 180], [html.match(/rel="icon"[^>]*href="([^"]+)/)[1], 64]);
+    const sw = String(rd("sw.js"));
+    for (const [src, n] of list) { const b = rd(src); eq([b.readUInt32BE(16), b.readUInt32BE(20), b[25]], [n, n, 2], src); ok(sw.includes('"' + src + '"'), "sw.jsの一覧と不一致: " + src); }
   });
   await t("ページエラーが出ていない", async () => eq(errors, []));
 

@@ -234,8 +234,8 @@ function ok(v, msg) { if (!v) throw new Error(msg || "falseでした"); }
   await t("引き継ぎ：Safari等の普通の画面では案内を出さず、貼り付け失敗時は入力欄が出る", async () => {
     const p = await browser.newPage(); await p.goto(base); eq(await p.innerHTML("#movebar"), "");
     await p.click("#mv_paste"); await p.waitForSelector("#mv_ta", { state: "visible" });
-    await p.fill("#mv_ta", await p.evaluate(() => { localStorage.setItem("enishi_gmodel", "gemini-2.5-pro"); const c = Move.code(); localStorage.clear(); return "長押しで貼り付け " + c; }));
-    await Promise.all([p.waitForEvent("load"), p.click("#mv_paste")]); eq(await p.evaluate(() => state.gmodel), "gemini-2.5-pro"); await p.close();
+    await p.fill("#mv_ta", await p.evaluate(() => { localStorage.setItem("enishi_gmodel", "gemini-3.8-flash"); const c = Move.code(); localStorage.clear(); return "長押しで貼り付け " + c; }));
+    await Promise.all([p.waitForEvent("load"), p.click("#mv_paste")]); eq(await p.evaluate(() => state.gmodel), "gemini-3.8-flash"); await p.close();
   });
   await t("アイコン：参照先がすべて存在し、宣言どおりの大きさ・不透明", async () => {
     const root = require("path").join(__dirname, ".."), rd = f => fs.readFileSync(root + "/" + f.replace("./", "").split("?")[0]);
@@ -243,6 +243,70 @@ function ok(v, msg) { if (!v) throw new Error(msg || "falseでした"); }
     const html = String(rd("index.html")); list.push([html.match(/apple-touch-icon"[^>]*href="([^"]+)/)[1], 180], [html.match(/rel="icon"[^>]*href="([^"]+)/)[1], 64]);
     const sw = String(rd("sw.js"));
     for (const [src, n] of list) { const b = rd(src); eq([b.readUInt32BE(16), b.readUInt32BE(20), b[25]], [n, n, 2], src); ok(sw.includes('"' + src + '"'), "sw.jsの一覧と不一致: " + src); }
+  });
+  /* ── 点検で見つけた不具合の再発防止（通信はすべてモック） ── */
+  const openApp = async (store, vp) => { const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: 393, height: 852, ...vp } });
+    await c.addInitScript(s => { for (const k in s) if (localStorage.getItem(k) === null) localStorage.setItem(k, s[k]); }, store || {});
+    c.setDefaultTimeout(5000); const p = await c.newPage(); p.errs = []; p.on("pageerror", e => p.errs.push(e.message)); await p.goto(base); return p; };
+  const rateIt = async (p, co = "縁結び商事") => { await p.fill("#f_company", co); await p.fill("#f_name", "テスト"); await p.fill("#f_date", "1993-04-14"); await p.click("#btn_rate"); await p.waitForSelector("#btn_again"); };
+  const AI = (career, more) => ({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ industry: "IT・ソフトウェア", scale: "大企業", it_level: "高い", culture: "成長重視", est_salary: 480, summary: "s", highlights: [], comment: "c", career: { growth: career, fit: career, culture: career, future: career, reason: "r" }, ...more }) }] } }] });
+  const gemini = async (p, fn) => { const calls = []; await p.route(/generativelanguage/, r => { const c = { model: r.request().url().match(/models\/([^:]+)/)[1], body: JSON.parse(r.request().postData()) }; calls.push(c); return r.fulfill(fn(c)); }); return calls; };
+
+  await t("AI：提供終了したモデルの設定は、無料でWeb検索が使えるモデルに切り替わる", async () => {
+    for (const old of ["gemini-2.5-flash", "gemini-2.5-pro", "unknown"]) {
+      const p = await openApp({ enishi_gkey: "k", enishi_gmodel: old }); const calls = await gemini(p, () => ({ json: AI(80) })); await rateIt(p);
+      eq(calls.map(c => [c.model, !!c.body.tools]), [["gemini-2.5-flash-lite", true]], old); await p.context().close();
+    }
+  });
+  await t("AI：Web検索が使えない時は検索なしで調べ、その旨を表示し、キャッシュしない", async () => {
+    const p = await openApp({ enishi_gkey: "k" });
+    const calls = await gemini(p, c => c.body.tools ? { status: 429, json: { error: { message: "quota" } } } : { json: AI(80) }); await rateIt(p);
+    eq(calls.map(c => !!c.body.tools), [true, false]); ok(!JSON.stringify(calls[1].body).includes("Google検索で"), "検索なしなのに検索を指示");
+    ok((await p.textContent("#app")).includes("Web検索なし"), "表示が無い"); eq(await p.evaluate(() => cacheGet("縁結び商事", state.gmodel)), null); await p.context().close();
+  });
+  await t("AI：キーが無効なら再試行せず、日本語で理由を出す", async () => {
+    const p = await openApp({ enishi_gkey: "k" });
+    const calls = await gemini(p, () => ({ status: 400, json: { error: { message: "API key not valid. Please pass a valid API key.", details: [{ reason: "API_KEY_INVALID" }] } } })); await rateIt(p);
+    eq(calls.length, 1); ok((await p.textContent(".alert")).includes("キーが無効"), "理由が無い"); await p.context().close();
+  });
+  await t("AI：評価が低いほど現実相性も低い（29点以下が無視されない）", async () => {
+    const out = []; for (const g of [80, 30, 29, 5]) { const p = await openApp({ enishi_gkey: "k" }); await gemini(p, () => ({ json: AI(g, g === 5 ? { career: { growth: 5, fit: 12, culture: 5, future: 5 } } : {}) })); await rateIt(p); out.push(await p.evaluate(() => state.result.genjitsu_score)); await p.context().close(); }
+    ok(out.every((v, i) => !i || v <= out[i - 1]), "逆転: " + out);
+  });
+  await t("AI：想定年収は幅・円表記でも読み取る", async () => {
+    const p = await openApp(); eq(await p.evaluate(() => ["450〜500", "480万円", 480, "4,800,000円", 4800000, "不明", 0, null].map(parseSalary)), [475, 480, 480, 480, 480, null, null, null]); await p.context().close();
+  });
+  await t("社名・名前の前後の空白で点数が変わらない", async () => {
+    const out = []; for (const c of ["縁結び商事", " 縁結び商事 ", "縁結び商事　"]) { const p = await openApp(); await rateIt(p, c); out.push(await p.evaluate(() => [state.result.company.name, state.result.total_score, state.result.uranai_score])); await p.context().close(); }
+    eq(out[1], out[0]); eq(out[2], out[0]);
+  });
+  await t("未来の生年月日は理由を出して止め、Enterでも鑑定できる", async () => {
+    const p = await openApp(); await p.fill("#f_company", "縁結び"); await p.fill("#f_name", "テ"); await p.fill("#f_date", "2099-01-01"); await p.click("#btn_rate");
+    ok((await p.textContent(".err")).includes("生年月日"), "エラーが無い"); await p.fill("#f_date", "1993-04-14"); await p.press("#f_company", "Enter"); await p.waitForSelector(".gauge"); await p.context().close();
+  });
+  await t("記録データにスクリプトや欠けがあっても、実行も停止もしない", async () => {
+    const x = "<img src=x onerror=window.pwn=1>", x2 = '"><img src=x onerror=window.pwn=1>', rows = [{ method: x, factor: x, score: x, comment: x }];
+    const p = await openApp({ enishi_saveprofile: "1", enishi_profile: "null", enishi_history: JSON.stringify([
+      { id: 5, company: x, total: x, uranai: x, genjitsu: x, full: { total_score: x, uranai_score: x, genjitsu_score: x, company: { name: x, est_salary: x, highlights: x, sources: [x2] }, uranai_breakdown: rows, genjitsu_breakdown: rows } },
+      { id: x2, company: "a", total: 1, full: { company: {}, uranai_breakdown: [], genjitsu_breakdown: [] } }, { id: 1, company: "旧", total: 90, full: { total_score: 90 } }, null, 3]) });
+    eq(await p.$$eval(".hcard", e => e.length), 2); for (const i of [0, 1]) { await p.click(`.hcard:nth-child(${i + 1}) .hopen`); await p.waitForSelector(".gauge"); } await p.waitForTimeout(200);
+    eq([await p.evaluate(() => window.pwn), p.errs], [undefined, []]); await p.context().close();
+  });
+  await t("記録：同じ結果は重複せず、削除しても元に戻せる", async () => {
+    const p = await openApp(); for (const c of ["縁結び商事", "山川工業", "縁結び商事"]) { await rateIt(p, c); await p.click("#btn_again"); }
+    const list = () => p.evaluate(() => JSON.parse(localStorage.getItem("enishi_history")).map(h => h.company)); eq(await list(), ["縁結び商事", "山川工業"]);
+    await p.click(".hdel"); eq(await list(), ["山川工業"]); await p.click("#toast button"); eq(await list(), ["縁結び商事", "山川工業"]); await p.context().close();
+  });
+  await t("企業を比べる：最大3社を並べ、行ごとの最高点に印、概算の注意、横はみ出し無し", async () => {
+    const p = await openApp({}, { width: 320 }); eq(await p.$("#btn_cmp"), null);
+    for (const c of ["縁結び商事", "とても長い名前の山川工業ホールディングス株式会社", "星空ソフト", "海山銀行"]) { await rateIt(p, c); await p.click("#btn_again"); }
+    await p.click("#btn_cmp"); eq(await p.$$eval(".cmp thead th[scope=col]", e => e.length), 3);
+    const r = await p.evaluate(() => ({ rows: [...document.querySelectorAll(".cmp tbody tr")].map(tr => ({ v: [...tr.querySelectorAll("td[data-v]")].map(d => +d.dataset.v), b: [...tr.querySelectorAll("td[data-v]")].map(d => d.classList.contains("best")) })), over: document.documentElement.scrollWidth > innerWidth }));
+    ok(!r.over, "横はみ出し"); ok(r.rows.length >= 8, "行が足りない");
+    r.rows.forEach(x => { const m = Math.max(...x.v), tie = x.v.every(v => v === m); x.b.forEach((b, i) => eq(b, !tie && x.v[i] === m)); });
+    ok((await p.textContent("#app")).includes("概算"), "概算の注意が無い");
+    await p.click(".cmpick [aria-pressed=true]"); eq(await p.$$eval(".cmp thead th[scope=col]", e => e.length), 2);
+    await p.click("#btn_cmpback"); await p.waitForSelector("#btn_rate"); eq(p.errs, []); await p.context().close();
   });
   await t("ページエラーが出ていない", async () => eq(errors, []));
 

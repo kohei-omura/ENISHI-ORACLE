@@ -1,6 +1,6 @@
 // 企業縁占 Service Worker
 // 画面(HTML)：最新を優先し、遅い・圏外の時は保存済みを表示 ／ 画像・フォント：保存済みを優先
-const CACHE = "enishi-v16";
+const CACHE = "enishi-v17";
 const FONTS = "enishi-fonts-v1"; // アプリ更新でも消さない（再ダウンロードを防ぐ）
 const SHELL = [
   "./",

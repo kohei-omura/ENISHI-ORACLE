@@ -264,6 +264,27 @@ function ok(v, msg) { if (!v) throw new Error(msg || "falseでした"); }
     eq(calls.map(c => !!c.body.tools), [true, false]); ok(!JSON.stringify(calls[1].body).includes("Google検索で"), "検索なしなのに検索を指示");
     ok((await p.textContent("#app")).includes("Web検索なし"), "表示が無い"); eq(await p.evaluate(() => cacheGet("縁結び商事", state.gmodel)), null); await p.context().close();
   });
+  await t("AI：検索が使えない理由を表示し、公式サイトのURLで調べ直せる", async () => {
+    const p = await openApp({ enishi_gkey: "k" }); let okUrl = false;
+    const calls = await gemini(p, c => { const T = (c.body.tools || [])[0] || {};
+      if (T.google_search) return { status: 429, json: { error: { message: "Quota exceeded, limit: 0 project 123456789012 key AIzaSECRET <img src=x onerror=window.pwn=1>" } } };
+      const j = AI(80); if (T.url_context) j.candidates[0].urlContextMetadata = { urlMetadata: [{ retrievedUrl: "x", urlRetrievalStatus: okUrl ? "URL_RETRIEVAL_STATUS_SUCCESS" : "URL_RETRIEVAL_STATUS_ERROR" }] }; return { json: j }; });
+    await rateIt(p); const why = await p.textContent(".why");
+    ok(why.includes("無料枠がありません") && why.includes("429"), why); ok(!/AIzaSECRET|123456789012/.test(why), "番号やキーが見えている"); eq(await p.evaluate(() => window.pwn), undefined);
+    await p.fill("#f_site", "javascript:alert(1)"); await p.click("#btn_site"); eq(calls.length, 2, "不正なURLで通信した");
+    const kinds = () => calls.splice(0).map(c => Object.keys((c.body.tools || [{}])[0] || {})[0] || "none"); kinds();
+    const again = async () => { await p.fill("#f_site", "example.co.jp/company"); await p.click("#btn_site"); await p.waitForSelector("#btn_again"); };
+    await again(); eq(kinds(), ["google_search", "url_context", "none"]); ok((await p.textContent(".why")).includes("読み取れませんでした"), "読めない理由が無い");
+    okUrl = true; await again(); ok(calls[1].model === "gemini-3.5-flash-lite" && calls[1].body.contents[0].parts[0].text.includes("https://example.co.jp/company"), "URLが渡っていない");
+    eq(kinds(), ["google_search", "url_context"]); ok((await p.textContent("#app")).includes("公式サイト参照"), "表示が無い");
+    eq(await p.evaluate(() => state.result.company.sources), ["https://example.co.jp/company"]); eq(p.errs, []);
+    await p.click("#btn_again"); eq(await p.evaluate(() => state.siteUrl), "", "次の会社にURLが残っている"); await p.context().close();
+  });
+  await t("記録から開いた結果でも、足りない入力を案内して調べ直せる", async () => {
+    const p = await openApp({ enishi_gkey: "k" }); await gemini(p, c => c.body.tools ? { status: 404, json: {} } : { json: AI(80) }); await rateIt(p);
+    await p.reload(); await p.click(".hopen"); await p.fill("#f_site", "https://example.co.jp"); await p.click("#btn_site"); await p.waitForSelector(".err");
+    eq(await p.evaluate(() => [state.company, state.siteUrl]), ["縁結び商事", "https://example.co.jp/"]); eq(p.errs, []); await p.context().close();
+  });
   await t("AI：キーが無効なら再試行せず、日本語で理由を出す", async () => {
     const p = await openApp({ enishi_gkey: "k" });
     const calls = await gemini(p, () => ({ status: 400, json: { error: { message: "API key not valid. Please pass a valid API key.", details: [{ reason: "API_KEY_INVALID" }] } } })); await rateIt(p);

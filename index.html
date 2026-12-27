@@ -364,7 +364,7 @@ const state = {
   blood:PROF.blood||"B", savep:SAVEP,
   ...DEFAULT_ATTR, manual:{...DEFAULT_ATTR}, estSalary:null, attrSource:"estimate",
   loading:false, loadingMsg:"15種の占術で鑑定中…", error:"", result:null, ainote:"",
-  gkey: LS_get("enishi_gkey",""), gmodel: (m=>MODELS.some(x=>x[0]===m)?m:MODELS[0][0])(LS_get("enishi_gmodel","")), compare:null, siteUrl:"",
+  gkey: LS_get("enishi_gkey",""), gmodel: (m=>MODELS.some(x=>x[0]===m)?m:MODELS[0][0])(LS_get("enishi_gmodel","")), compare:null, siteUrl:"", siteAuto:false,
   histSort: LS_get("enishi_histsort","new"),
   history: (h=>Array.isArray(h)?h.map(cleanRecord).filter(Boolean):[])(LS_json("enishi_history",[])),
 };
@@ -597,14 +597,14 @@ function cacheGet(company,model){
     for(const k in all){ if(now-(all[k].ts||0)>86400000){ delete all[k]; changed=true; } }
     if(changed) LS_set("enishi_aicache_v1",JSON.stringify(all));
     const hit=all[normCompany(company)+"|"+model];
-    if(hit) return {parsed:hit.parsed,urls:hit.urls||[]};
+    if(hit) return {parsed:hit.parsed,urls:hit.urls||[],mode:hit.mode||"search"};
   }catch(e){ console.warn("cacheGet失敗:",e); }
   return null;
 }
-function cacheSet(company,model,parsed,urls){
+function cacheSet(company,model,parsed,urls,mode){
   try{
     const all=JSON.parse(LS_get("enishi_aicache_v1","{}"));
-    all[normCompany(company)+"|"+model]={ts:Date.now(),parsed,urls:urls||[]};
+    all[normCompany(company)+"|"+model]={ts:Date.now(),parsed,urls:urls||[],mode};
     let keys=Object.keys(all);
     if(keys.length>30){ keys.sort((a,b)=>(all[a].ts||0)-(all[b].ts||0)); while(Object.keys(all).length>30){ delete all[keys.shift()]; } }
     LS_set("enishi_aicache_v1",JSON.stringify(all));
@@ -652,7 +652,21 @@ async function callGemini(maxTokens,model,mode){
   return {parsed,urls};
 }
 
-/* Web検索 → 公式サイトを読む（URLがある時）→ AIの知識だけ、の順に試す */
+/* 会社ごとの公式サイトURL（一度読めたものを覚える。最大60社） */
+const coreName=n=>normCompany(n).replace(/株式会社|有限会社|合同会社|\(株\)|\(有\)|\s/g,"");
+function siteGet(company){
+  const k=coreName(company); if(!k) return "";
+  const m=LS_json("enishi_sites",{}), h=state.history.find(x=>x.full.company.viaurl&&coreName(x.company)===k);
+  return normUrl(Object.prototype.hasOwnProperty.call(m,k)&&typeof m[k]==="string"?m[k]:h?h.full.company.sources[0]:"");
+}
+function siteSet(company,url){
+  const m=LS_json("enishi_sites",{}), k=coreName(company); if(!k) return; delete m[k]; m[k]=url;
+  LS_set("enishi_sites",JSON.stringify(Object.fromEntries(Object.entries(m).slice(-60))));
+}
+/* 「このキーではモデルを使えない(404)」と分かったら、同じキーの間は毎回試さない（30日で試し直す） */
+function searchBlocked(){ const b=LS_json("enishi_nosearch",{}); return !!state.gkey&&b.key===h32(state.gkey)&&b.model===state.gmodel&&Date.now()-b.ts<2592e6; }
+
+/* 公式サイトを読む（URLがある時）→ Web検索 → AIの知識だけ、の順に試す */
 async function fetchCompanyAI(){
   const ask=async(model,mode)=>{
     let r=await callGemini(8192,model,mode);
@@ -663,13 +677,16 @@ async function fetchCompanyAI(){
     return {...r,mode};
   };
   const why=[]; let first=null;
-  const steps=[[state.gmodel,"search",""],...(state.siteUrl?[[NOSEARCH_MODEL,"url","公式サイトを読んでいます…"]]:[]),[NOSEARCH_MODEL,"none","Web検索なしで調べ直しています…"]];
+  const blocked=searchBlocked();
+  const steps=[...(state.siteUrl?[[NOSEARCH_MODEL,"url","公式サイトを読んでいます…"]]:[]),...(blocked?[]:[[state.gmodel,"search","Web検索で調べています…"]]),[NOSEARCH_MODEL,"none","AIの知識で判定しています…"]];
   for(const [model,mode,msg] of steps){
-    if(msg){ state.loadingMsg=msg; render(); }
+    state.loadingMsg=msg; render();
+    if(mode==="none"&&blocked) why.push({mode:"search",code:404,text:"このキーでは使えないと分かっているため、省略しました",raw:""});
     try{ return {...await ask(model,mode),why}; }
     catch(e){
       first=first||e;
       if(!e.api) break; // キー無効・時間切れ・圏外は、やり直しても同じ
+      if(mode==="search"&&e.code===404) LS_set("enishi_nosearch",JSON.stringify({key:h32(state.gkey),model:state.gmodel,ts:Date.now()}));
       why.push({mode,code:e.code||0,text:e.message,raw:e.raw||""});
     }
   }
@@ -690,6 +707,7 @@ function rate(){
   if(!state.company.trim()){state.error="企業名を入力してください";render();return;}
   if(!state.name.trim()||!state.date){state.error="お名前と生年月日を入力してください";render();return;}
   if(state.date.length!==10||state.date>todayStr()){state.error="生年月日が未来の日付になっています。ご確認ください";render();return;}
+  if(state.gkey&&state.siteUrl.trim()){ const u=normUrl(state.siteUrl); if(!u){state.error="公式サイトのURLをご確認ください（例：https://example.co.jp）";render();return;} state.siteUrl=u; } else state.siteUrl="";
   state.company=state.company.trim(); state.name=state.name.trim(); // 前後の空白で占いの結果が変わらないように
   state.error="";state.result=null;state.compare=null;state.ainote="";
   state.loadingMsg = state.gkey ? "会社情報を調べています…" : "15種の占術で鑑定中…";
@@ -697,14 +715,15 @@ function rate(){
   (async()=>{
     let ai=null;
     if(state.gkey){
-      const cached=cacheGet(state.company,state.gmodel);
+      const cacheKey=state.gmodel+(state.siteUrl?"|"+state.siteUrl:""), cached=cacheGet(state.company,cacheKey);
       if(cached){
         console.log("AIキャッシュ使用（fetch無し）:",normCompany(state.company));
         ai=cached; state.loadingMsg="前回の調査結果を使用"; render();
       } else {
         try{
           ai=await fetchCompanyAI();
-          if(ai&&ai.parsed&&ai.mode==="search") cacheSet(state.company,state.gmodel,ai.parsed,ai.urls);
+          if(ai&&ai.parsed&&ai.mode!=="none"&&!ai.why.length) cacheSet(state.company,cacheKey,ai.parsed,ai.urls,ai.mode);
+          if(ai&&ai.parsed&&ai.mode==="url") siteSet(state.company,state.siteUrl);
         }catch(e){
           console.warn("Gemini取得失敗:",e);
           const to=(e&&(e.name==="TimeoutError"||e.name==="AbortError"));
@@ -1126,6 +1145,8 @@ function render(){
     h+=`<section class="panel has-crew">${crowd(["engineer","factory"],"end")}
       <div class="step"><span class="no">01</span><span class="t">企業</span></div>
       <div class="field"><label class="lbl" for="f_company">企業名</label><input id="f_company" value="${esc(state.company)}" placeholder="例：富士ソフト株式会社" enterkeyhint="go"/></div>
+      <div class="field" id="site_field" ${state.gkey?'':'hidden'}><label class="lbl" for="f_url">公式サイトのURL（任意・会社概要か採用ページ）</label><input id="f_url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://…" value="${esc(state.siteUrl)}"/>
+      <div class="note">入れるとAIがそのページを読んで判定します。一度読めた会社は次から自動で入ります。<button type="button" class="linkbtn" id="btn_find">公式サイトを探す</button>${searchBlocked()?"<br>お使いのキーは無料のWeb検索に対応していないため、URLを入れると判定が正確になります。":""}</div></div>
       <div class="step" style="margin-top:20px"><span class="no">02</span><span class="t">あなたのプロフィール</span></div>
       <div class="field"><label class="lbl" for="f_name">お名前</label><input id="f_name" value="${esc(state.name)}" placeholder="ニックネーム可"/></div>
       <div class="row field"><div class="grow"><label class="lbl" for="f_date">生年月日</label><input id="f_date" type="date" max="${todayStr()}" value="${esc(state.date)}"/></div><div><label class="lbl" for="f_time">生まれた時刻</label><input id="f_time" type="time" value="${esc(state.time)}"/></div></div>
@@ -1156,7 +1177,7 @@ function render(){
     </section>`;
     if(state.ainote) h+=`<div class="alert" role="status">${esc(state.ainote)}</div>`;
     h+=`<div class="panel"><div class="sec-head"><div class="sec-title">会社の${r.company.ai?'情報（AI調査）':r.company.manual?'前提（手動指定）':'前提（自動概算）'}</div>${r.company.ai?(r.company.nosearch?'<span class="pill off">Web検索なし</span>':r.company.viaurl?'<span class="pill ok">公式サイト参照</span>':'<span class="pill ok">via Gemini</span>'):''}</div><div><span class="tag">${esc(r.company.industry)}</span><span class="tag">${esc(r.company.scale)}</span></div>${r.company.est_salary?`<div class="salary"><span>入社時の想定年収（AI推定）</span><b>約${r.company.est_salary}<small>万円</small></b></div>`:''}<p class="body-text">${esc(r.company.summary)}</p>${(r.company.highlights||[]).length?`<ul class="bullets">${r.company.highlights.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:''}${(r.company.sources&&r.company.sources.length)?`<div style="margin-top:10px">${r.company.sources.map(safeUrl).filter(Boolean).map((u,i)=>`<a class="src" href="${esc(u)}" target="_blank" rel="noreferrer">${icon("link")}出典${i+1}</a>`).join("")}</div>`:''}${r.company.nosearch?`<div class="aside warn">Web検索が使えなかったため、AIが元から持っている知識だけで判定しました。最新の情報とは違う場合があります。</div>
-      <div class="siteform"><label class="lbl" for="f_site">会社の公式サイトを読ませて調べ直す</label><div class="siterow"><input id="f_site" type="url" inputmode="url" autocapitalize="off" autocorrect="off" enterkeyhint="go" placeholder="https://…" value="${esc(state.siteUrl)}"/><button class="btn-ghost" id="btn_site">調べ直す</button></div><div class="note">会社概要や採用ページのURLがおすすめです。</div></div>`:''}${(r.company.why||[]).length?`<details class="why"><summary>Web検索が使えなかった理由</summary>${r.company.why.map(w=>`<p><b>${w.mode==="url"?"公式サイト":"Web検索"}</b>：${esc(w.text)}${w.code?`（${esc(w.code)}）`:""}${w.raw?`<br><span class="raw">${esc(w.raw)}</span>`:""}</p>`).join("")}</details>`:''}</div>`;
+      <div class="siteform"><label class="lbl" for="f_site">会社の公式サイトを読ませて調べ直す</label><div class="siterow"><input id="f_site" type="url" inputmode="url" autocapitalize="off" autocorrect="off" enterkeyhint="go" placeholder="https://…" value="${esc(state.siteUrl)}"/><button class="btn-ghost" id="btn_site">調べ直す</button></div><div class="note">会社概要や採用ページのURLがおすすめです。</div></div>`:''}${(r.company.why||[]).length?`<details class="why"><summary>${r.company.nosearch?"Web検索が使えなかった理由":"うまくいかなかった調べ方"}</summary>${r.company.why.map(w=>`<p><b>${w.mode==="url"?"公式サイト":"Web検索"}</b>：${esc(w.text)}${w.code?`（${esc(w.code)}）`:""}${w.raw?`<br><span class="raw">${esc(w.raw)}</span>`:""}</p>`).join("")}</details>`:''}</div>`;
     if(r.ai_comment) h+=`<div class="panel"><div class="sec-title">AIの寸評</div><p class="body-text" style="margin:0">${esc(r.ai_comment)}</p></div>`;
     h+=`<div class="panel has-crew">${crowd(["presenter"],"end")}<div class="sec-head"><div class="sec-title">占術相性の内訳</div><span class="kicker">15 methods</span></div>${r.uranai_breakdown.map(m=>scoreRow(m.method,m.score,m.comment)).join("")}</div>`;
     h+=`<div class="panel has-crew">${crowd(["engineer","factory"],"end")}<div class="sec-head"><div class="sec-title">現実相性の内訳（キャリア）</div>${r.genjitsu_ai?'<span class="pill ok">AI補正</span>':'<span class="kicker">5 factors</span>'}</div>${r.genjitsu_breakdown.map(m=>scoreRow(m.factor,m.score,m.comment,m.aiAdj)).join("")}${r.career_reason?`<div class="aside">AIの判断根拠：${esc(r.career_reason)}</div>`:''}${r.genjitsu_estimate?`<div class="aside warn">中立の概算です。「会社の特徴を手動で指定」か設定のGemini無料キーで、この会社の実態に合わせて算出できます。</div>`:''}</div>`;
@@ -1179,7 +1200,7 @@ function render(){
   watchCrew();
   const bind=(id,key)=>{const e=document.getElementById(id);if(e)e.addEventListener("input",ev=>state[key]=ev.target.value);};
   ["company","name","date","time","place","blood"].forEach(k=>bind("f_"+k,k));
-  const gk=document.getElementById("f_gkey"); if(gk) gk.addEventListener("input",e=>{state.gkey=e.target.value.trim();LS_set("enishi_gkey",state.gkey)});
+  const gk=document.getElementById("f_gkey"); if(gk) gk.addEventListener("input",e=>{state.gkey=e.target.value.trim();LS_set("enishi_gkey",state.gkey);document.getElementById("site_field").hidden=!state.gkey});
   const gmd=document.getElementById("f_gmodel"); if(gmd) gmd.addEventListener("change",e=>{state.gmodel=e.target.value;LS_set("enishi_gmodel",state.gmodel)});
   ["name","date","time","place","blood"].forEach(k=>{const e=document.getElementById("f_"+k);if(e){e.addEventListener("input",persistProfile);e.addEventListener("change",persistProfile);}});
   const sp=document.getElementById("f_savep"); if(sp) sp.addEventListener("change",e=>{state.savep=e.target.checked;LS_set("enishi_saveprofile",state.savep?"1":"0");if(state.savep){persistProfile();}else{try{localStorage.removeItem("enishi_profile")}catch(_){}}render();});
@@ -1188,11 +1209,17 @@ function render(){
   const bk=document.getElementById("btn_cmpback");if(bk)bk.addEventListener("click",()=>{state.compare=null;render();window.scrollTo(0,0);});
   document.querySelectorAll("[data-cmp]").forEach(b=>b.addEventListener("click",()=>{const id=+b.dataset.cmp,c=state.compare;
     if(c.includes(id)) state.compare=c.filter(x=>x!==id); else if(c.length<3) state.compare=[...c,id]; else {toast("比べられるのは3社までです。先にどれかを外してください");return;} render();}));
+  const fu=document.getElementById("f_url"), fc=document.getElementById("f_company");
+  if(fu){
+    fu.addEventListener("input",()=>{state.siteUrl=fu.value;state.siteAuto=false;});
+    fc.addEventListener("input",()=>{ if(state.siteUrl&&!state.siteAuto) return; const u=siteGet(state.company); state.siteUrl=u; state.siteAuto=!!u; fu.value=u; });
+    document.getElementById("btn_find").addEventListener("click",()=>{ const c=state.company.trim(); if(!c){toast("先に企業名を入れてください");fc.focus();return;} window.open("https://www.google.com/search?q="+encodeURIComponent(c+" 公式サイト 会社概要"),"_blank","noopener"); });
+  }
   const br=document.getElementById("btn_rate");if(br)br.addEventListener("click",rate);
-  const ba=document.getElementById("btn_again");if(ba)ba.addEventListener("click",()=>{state.result=null;state.company="";state.siteUrl="";state.manual={...DEFAULT_ATTR};render();window.scrollTo(0,0);});
+  const ba=document.getElementById("btn_again");if(ba)ba.addEventListener("click",()=>{state.result=null;state.company="";state.siteUrl="";state.siteAuto=false;state.manual={...DEFAULT_ATTR};render();window.scrollTo(0,0);});
   const st=document.getElementById("btn_site"), fs=document.getElementById("f_site");
   if(st){ const go=()=>{ const u=normUrl(fs.value); if(!u){ toast("会社のWebページのURLを入れてください（例：https://example.co.jp）"); fs.focus(); return; }
-      state.siteUrl=u; state.company=state.result.company.name;
+      state.siteUrl=u; state.siteAuto=false; state.company=state.result.company.name;
       if(!state.gkey||!state.name.trim()||!state.date){ state.result=null; state.error="調べ直すには、Geminiキー・お名前・生年月日を入れて「鑑定する」を押してください（URLは覚えています）"; render(); document.getElementById("btn_rate").scrollIntoView({block:"center"}); return; }
       rate(); window.scrollTo(0,0); };
     st.addEventListener("click",go); fs.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();fs.blur();go();}}); }

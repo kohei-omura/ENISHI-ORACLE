@@ -274,11 +274,33 @@ function ok(v, msg) { if (!v) throw new Error(msg || "falseでした"); }
     await p.fill("#f_site", "javascript:alert(1)"); await p.click("#btn_site"); eq(calls.length, 2, "不正なURLで通信した");
     const kinds = () => calls.splice(0).map(c => Object.keys((c.body.tools || [{}])[0] || {})[0] || "none"); kinds();
     const again = async () => { await p.fill("#f_site", "example.co.jp/company"); await p.click("#btn_site"); await p.waitForSelector("#btn_again"); };
-    await again(); eq(kinds(), ["google_search", "url_context", "none"]); ok((await p.textContent(".why")).includes("読み取れませんでした"), "読めない理由が無い");
-    okUrl = true; await again(); ok(calls[1].model === "gemini-3.5-flash-lite" && calls[1].body.contents[0].parts[0].text.includes("https://example.co.jp/company"), "URLが渡っていない");
-    eq(kinds(), ["google_search", "url_context"]); ok((await p.textContent("#app")).includes("公式サイト参照"), "表示が無い");
+    await again(); eq(kinds(), ["url_context", "google_search", "none"]); ok((await p.textContent(".why")).includes("読み取れませんでした"), "読めない理由が無い");
+    okUrl = true; await again(); ok(calls[0].model === "gemini-3.5-flash-lite" && calls[0].body.contents[0].parts[0].text.includes("https://example.co.jp/company"), "URLが渡っていない");
+    eq(kinds(), ["url_context"]); ok((await p.textContent("#app")).includes("公式サイト参照"), "表示が無い");
     eq(await p.evaluate(() => state.result.company.sources), ["https://example.co.jp/company"]); eq(p.errs, []);
     await p.click("#btn_again"); eq(await p.evaluate(() => state.siteUrl), "", "次の会社にURLが残っている"); await p.context().close();
+  });
+  await t("公式サイト：入力画面から読ませ、次からは自動で入り、キャッシュされ、別会社には残らない", async () => {
+    const p = await openApp({ enishi_gkey: "k" }); const calls = await gemini(p, c => { const j = AI(80); if (c.body.tools && c.body.tools[0].url_context) j.candidates[0].urlContextMetadata = { urlMetadata: [{ urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS" }] }; return { json: j }; });
+    await p.fill("#f_url", "だめ"); await p.fill("#f_company", "株式会社縁結び"); await p.fill("#f_name", "テ"); await p.fill("#f_date", "1993-04-14"); await p.click("#btn_rate"); ok((await p.textContent(".err")).includes("URL"), "不正URLの案内が無い"); eq(calls.length, 0);
+    await p.fill("#f_url", "example.co.jp/about"); await rateIt(p, "株式会社縁結び"); eq(calls.map(c => Object.keys(c.body.tools[0])[0]), ["url_context"]); eq(await p.$(".why"), null);
+    await p.click("#btn_again"); await p.fill("#f_company", "縁結び"); eq(await p.inputValue("#f_url"), "https://example.co.jp/about", "自動で入らない");
+    await p.fill("#f_company", "別会社"); eq(await p.inputValue("#f_url"), "", "別会社に残っている");
+    await rateIt(p, "株式会社縁結び"); eq(calls.length, 1, "24時間以内に再調査した"); ok((await p.textContent("#app")).includes("公式サイト参照"), "キャッシュで表示が変わった");
+    await p.evaluate(() => localStorage.removeItem("enishi_sites")); eq(await p.evaluate(() => siteGet("縁結び")), "https://example.co.jp/about", "過去の記録から補えない");
+    eq(await p.evaluate(() => Object.keys(Move.snapshot()).includes("enishi_history")), true); eq(p.errs, []); await p.context().close();
+  });
+  await t("公式サイト：キーが無い時は欄を出さず、キーを入れると出る", async () => {
+    const p = await openApp(); eq(await p.isVisible("#f_url"), false); await p.fill("#f_gkey", "k"); eq(await p.isVisible("#f_url"), true); await p.context().close();
+  });
+  await t("AI：404のWeb検索は次から省略し、キーを変えると試し直す（429は省略しない）", async () => {
+    for (const [st, want] of [[404, ["none"]], [429, ["search", "none"]]]) {
+      const p = await openApp({ enishi_gkey: "k" }); const calls = await gemini(p, c => c.body.tools ? { status: st, json: { error: { message: "x" } } } : { json: AI(80) });
+      const kinds = () => calls.splice(0).map(c => c.body.tools ? "search" : "none"); await rateIt(p); eq(kinds(), ["search", "none"]);
+      await p.click("#btn_again"); await rateIt(p, "別会社"); eq(kinds(), want, st + "の2回目"); ok((await p.textContent(".why")).length > 10, "理由が無い");
+      ok(!(await p.evaluate(() => localStorage.getItem("enishi_nosearch") || "")).includes('"k"'), "キーを二重に保存している");
+      await p.click("#btn_again"); await p.click("details.cfg summary"); await p.fill("#f_gkey", "k2"); await rateIt(p, "三社目"); eq(kinds(), ["search", "none"], "キー変更後"); await p.context().close();
+    }
   });
   await t("記録から開いた結果でも、足りない入力を案内して調べ直せる", async () => {
     const p = await openApp({ enishi_gkey: "k" }); await gemini(p, c => c.body.tools ? { status: 404, json: {} } : { json: AI(80) }); await rateIt(p);

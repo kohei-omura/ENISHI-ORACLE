@@ -301,6 +301,21 @@ function ok(v, msg) { if (!v) throw new Error(msg || "falseでした"); }
     eq(await p.$$eval(".src", e => e.map(x => x.textContent.trim())), ["site1.example.com", "site2.example.com"]); eq(await p.$(".why"), null);
     await p.click("#btn_again"); await rateIt(p); eq([q.length, calls.length], [2, 1], "再調査した"); eq(await p.evaluate(() => state.result.company.viaweb), true); eq(p.errs, []); await p.context().close();
   });
+  await t("自動検索：新卒・インターン向けは後回し、同じサイトは2件まで・出典は1つにまとめる", async () => {
+    const mk = (host, title, n) => ({ title: "縁結び商事 " + title, url: `https://${host}/${n}`, content: "縁結び商事の情報" });
+    for (const [res, want] of [[[mk("www.a.jp", "会社概要", 1), mk("www.a.jp", "業績", 2), mk("www.a.jp", "沿革", 3), mk("internshipguide.jp", "選考", 1), mk("b.jp", "口コミ", 1), mk("c.jp", "28卒 採用", 1)], [["a.jp", "b.jp"], 3]], [[mk("b.jp", "口コミ", 1), mk("c.jp", "インターン", 1)], [["b.jp", "c.jp"], 2]]]) {
+      const p = await openApp({ enishi_gkey: "k", enishi_tkey: "tvly-T" }); await tavily(p, () => ({ json: { results: res } })); const calls = await gemini(p, () => ({ json: AI(80) })); await rateIt(p);
+      eq([await p.$$eval(".src", e => e.map(x => x.textContent.trim())), (calls[0].body.contents[0].parts[0].text.match(/^\[\d+\] /gm) || []).length], want); await p.context().close();
+    }
+  });
+  await t("AI：公平な採点を指示し、気になる点を表示し、前の基準の調査結果は使わない", async () => {
+    const x = "<img src=x onerror=window.pwn=1>", old = { "縁結び商事|gemini-2.5-flash-lite": { ts: Date.now(), parsed: { industry: "金融" }, urls: [] } };
+    const p = await openApp({ enishi_gkey: "k", enishi_aicache_v1: JSON.stringify(old) }); const calls = await gemini(p, () => ({ json: AI(60, { concerns: ["残業が多いという声", x] }) })); await rateIt(p);
+    eq(calls.length, 1, "古い調査結果を使った"); const text = calls[0].body.contents[0].parts[0].text; ok(!text.includes("良い企業なら高く") && text.includes("50=平均的") && text.includes("実務未経験"), "採点の指示");
+    const c = await p.textContent(".concern"); ok(c.includes("気になる点") && c.includes("残業が多い"), "表示が無い"); eq(await p.evaluate(() => [window.pwn, localStorage.getItem("enishi_aicache_v1")]), [undefined, null]);
+    await p.evaluate(() => { const o = JSON.parse(JSON.stringify(state.history[0])); o.id = 1; o.company = o.full.company.name = "昔の会社"; delete o.full.company.rubric; delete o.full.company.concerns; state.history.push(o); saveHistory(); }); await p.reload();
+    await p.click("#btn_cmp"); ok((await p.textContent("#app")).includes("昔の会社は、前の甘めの採点基準"), "比較の注意が無い"); eq(p.errs, []); await p.context().close();
+  });
   await t("自動検索：URLもある時は公式サイトと両方を使う", async () => {
     const p = await openApp({ enishi_gkey: "k", enishi_tkey: "tvly-T" }); await tavily(p, () => ({ json: { results: [hit(1)] } }));
     const calls = await gemini(p, () => { const j = AI(80); j.candidates[0].urlContextMetadata = { urlMetadata: [{ urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS" }] }; return { json: j }; });

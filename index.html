@@ -136,6 +136,8 @@
   .autobox{border-left:3px solid var(--accent); background:var(--accentSoft); border-radius:0 var(--r-md) var(--r-md) 0; padding:12px 14px; margin-bottom:12px; font-size:12.5px; color:var(--ink2); line-height:1.75}
   .autobox .h{font-weight:700; color:var(--ink); font-size:13px; margin-bottom:4px; display:flex; align-items:center; gap:8px}
 
+  .concern{margin-top:14px; padding:12px 14px; border-radius:var(--r-md); background:var(--warnSoft)}
+  .concern .ct{font-size:12.5px; font-weight:700; color:var(--warn); margin-bottom:4px} .concern .bullets{margin:0} .concern .bullets li{color:var(--ink2)}
   .siteform{margin-top:14px} .siterow{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px}
   .siterow .btn-ghost{padding:0 14px; font-size:13px; box-shadow:none}
   .why{margin-top:12px; font-size:12px; color:var(--muted); line-height:1.7} .why summary{cursor:pointer; padding:6px 0; text-decoration:underline; text-underline-offset:3px}
@@ -357,6 +359,7 @@ let PROF={}; try{ if(SAVEP) PROF=JSON.parse(LS_get("enishi_profile","{}"))||{}; 
 const MODELS=[["gemini-2.5-flash-lite","2.5 Flash-Lite（無料でWeb検索あり・推奨）"],["gemini-3.5-flash-lite","3.5 Flash-Lite（無料キーは検索なし）"],["gemini-3.8-flash","3.8 Flash（無料キーは検索なし・高精度）"]];
 const NOSEARCH_MODEL="gemini-3.5-flash-lite";
 const HIST_MAX=30;
+const RUBRIC=2; // AIの採点基準の版（2＝2026-12-28 公平化）
 const DEFAULT_ATTR={industry:"その他",scale:"中堅",salary:"350〜450万",itlv:"ふつう",culture:"バランス"};
 function LS_json(k,d){try{const v=JSON.parse(LS_get(k,""));return v==null?d:v}catch(e){return d}}
 const state = {
@@ -376,7 +379,7 @@ function cleanRecord(x){
     const f=x.full, c=f.company||{}, id=Number(x.id), rows=a=>arr(a).filter(Boolean).map(m=>({...m,score:num(m.score)}));
     if(typeof f!=="object"||!isFinite(id)) return null;
     const a=f.tenshoku_advice||{}, name=String(c.name||x.company||"");
-    const full={...f,company:{...c,name,est_salary:num(c.est_salary)||null,highlights:arr(c.highlights),sources:arr(c.sources),why:arr(c.why).filter(Boolean)},
+    const full={...f,company:{...c,name,est_salary:num(c.est_salary)||null,highlights:arr(c.highlights),concerns:arr(c.concerns),sources:arr(c.sources),why:arr(c.why).filter(Boolean)},
       total_score:num(f.total_score),uranai_score:num(f.uranai_score),genjitsu_score:num(f.genjitsu_score),
       uranai_breakdown:rows(f.uranai_breakdown),genjitsu_breakdown:rows(f.genjitsu_breakdown),
       tenshoku_advice:{...a,steps:arr(a.steps),appeal:arr(a.appeal)}};
@@ -593,10 +596,10 @@ function sortedHistory(){
 function normCompany(s){try{return (s||"").normalize("NFKC").trim().toLowerCase();}catch(e){return (s||"").trim().toLowerCase();}}
 function cacheGet(company,model){
   try{
-    const all=JSON.parse(LS_get("enishi_aicache_v1","{}"));
+    const all=JSON.parse(LS_get("enishi_aicache_v2","{}"));
     const now=Date.now(); let changed=false;
     for(const k in all){ if(now-(all[k].ts||0)>86400000){ delete all[k]; changed=true; } }
-    if(changed) LS_set("enishi_aicache_v1",JSON.stringify(all));
+    if(changed) LS_set("enishi_aicache_v2",JSON.stringify(all));
     const hit=all[normCompany(company)+"|"+model];
     if(hit) return {parsed:hit.parsed,urls:hit.urls||[],mode:hit.mode||"search"};
   }catch(e){ console.warn("cacheGet失敗:",e); }
@@ -604,14 +607,15 @@ function cacheGet(company,model){
 }
 function cacheSet(company,model,parsed,urls,mode){
   try{
-    const all=JSON.parse(LS_get("enishi_aicache_v1","{}"));
+    const all=JSON.parse(LS_get("enishi_aicache_v2","{}"));
     all[normCompany(company)+"|"+model]={ts:Date.now(),parsed,urls:urls||[],mode};
     let keys=Object.keys(all);
     if(keys.length>30){ keys.sort((a,b)=>(all[a].ts||0)-(all[b].ts||0)); while(Object.keys(all).length>30){ delete all[keys.shift()]; } }
-    LS_set("enishi_aicache_v1",JSON.stringify(all));
+    LS_set("enishi_aicache_v2",JSON.stringify(all));
   }catch(e){ console.warn("cacheSet失敗:",e); }
 }
-function cacheClear(){ try{ localStorage.removeItem("enishi_aicache_v1"); }catch(e){} }
+try{ localStorage.removeItem("enishi_aicache_"+"v1"); }catch(e){} // 採点基準が変わる前の調査結果は使わない
+function cacheClear(){ try{ localStorage.removeItem("enishi_aicache_v2"); }catch(e){} }
 
 const DOCS_TEXT=docs=>docs.length?`
 
@@ -619,10 +623,11 @@ const DOCS_TEXT=docs=>docs.length?`
 ${docs.map((d,i)=>`[${i+1}] ${d.title}（${d.url}）\n${d.text}`).join("\n\n")}
 【資料ここまで】`:"";
 const AI_PROMPT=(mode,docs)=>`あなたは企業調査アシスタントです。${mode==="search"?`Google検索で「${state.company}」の最新情報（事業・成長性・社風・口コミ・年収水準）を調べ`:mode==="url"?`「${state.company}」の公式ページ ${state.siteUrl} を読んで事業・成長性・社風・待遇を確かめ、ページに無いことは${docs.length?"末尾の資料か":""}知っている範囲で判断し、確かでないことは「不明」と書き`:mode==="web"?`末尾の資料から「${state.company}」の事業・成長性・社風・口コミ・年収水準を読み取り、資料に無いことは知っている範囲で判断し、確かでないことは「不明」と書き`:`「${state.company}」について知っている範囲（事業・成長性・社風・年収水準）で判断し、確かでないことは「不明」と書き`}、次のJSONのみで答えてください。前置き・説明・コードフェンス・マークダウンは禁止。日本語。数値は整数。
-{"industry":"${IND_OPTS.join("|")} のどれか","scale":"${SCALE_OPTS.join("|")} のどれか","it_level":"${ITLV_OPTS.join("|")} のどれか","culture":"${CULTURE_OPTS.join("|")} のどれか","est_salary":0,"summary":"事業内容と特徴を2〜3文","highlights":["強みや最近の動き","待遇・将来性など"],"comment":"この候補者にとってこの企業がどうか具体的に2〜3文","career":{"growth":75,"fit":70,"culture":70,"future":70,"reason":"成長性・口コミ・社風に触れて根拠を2〜3文"}}
+{"industry":"${IND_OPTS.join("|")} のどれか","scale":"${SCALE_OPTS.join("|")} のどれか","it_level":"${ITLV_OPTS.join("|")} のどれか","culture":"${CULTURE_OPTS.join("|")} のどれか","est_salary":0,"summary":"事業内容と特徴を2〜3文","highlights":["強みや最近の動き","待遇・将来性など"],"concerns":["口コミの不満や事業の不安など","この候補者が選考や入社後に苦労しそうな点"],"comment":"この候補者にとってこの企業がどうか、良い点と難しい点の両方を具体的に2〜3文","career":{"growth":75,"fit":70,"culture":70,"future":70,"reason":"成長性・口コミ・社風に触れて根拠を2〜3文"}}
 候補者の前提：Apple製品販売8年・修理2年／法学部卒／現年収約400万／IT業界への転職志向・個人開発力(PWA/GitHub Actions/API連携)あり、実務はIT未経験。
-est_salary は「この候補者がこの企業に入社できた場合に見込まれる想定年収」を万円単位の整数で（例：480）。求人の給与レンジと候補者の経験を踏まえて推定。
-careerの基準：growth=成長性、fit=候補者との適合、culture=社風/働きやすさ/口コミ、future=年収アップ余地とキャリアパス。career の4数値は必ず0〜100の整数で実評価する（0や未記入にしない。良い企業なら高く付ける）。${DOCS_TEXT(docs)}`;
+est_salary は「この候補者がこの企業に入社できた場合に見込まれる想定年収」を万円単位の整数で（例：480）。全社員の平均年収ではなく、中途採用で実際に提示されそうな額。実務未経験の職種に応募する場合は未経験者の水準で推定。
+concerns は必ず2つ。会社を持ち上げず、根拠のある不安を率直に書く（根拠が無ければ「情報が少なく判断できない」と書く）。
+careerの基準：growth=成長性、fit=この候補者が中途採用で実際に受かり、活躍できる見込み（販売・接客は経験者、ITの職種は実務未経験として選考の難しさを差し引く）、culture=社風/働きやすさ/口コミ、future=年収アップ余地とキャリアパス。career の4数値は必ず1〜100の整数で、会社の知名度に引きずられず公平に付ける。目安：50=平均的、70=はっきりした強みがある、85以上=複数の根拠がある時だけ、40以下=はっきりした不安がある。情報が少ない項目は50前後にする。${DOCS_TEXT(docs)}`;
 
 function timeoutSignal(ms){
   if(typeof AbortSignal!=="undefined"&&AbortSignal.timeout) return AbortSignal.timeout(ms);
@@ -632,7 +637,7 @@ function timeoutSignal(ms){
 async function webSearch(company){
   const one=async words=>{
     const res=await fetch("https://api.tavily.com/search",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+state.tkey},signal:timeoutSignal(15000),
-      body:JSON.stringify({query:company+" "+words,search_depth:"basic",topic:"general",country:"japan",max_results:6})});
+      body:JSON.stringify({query:company+" "+words,search_depth:"basic",topic:"general",country:"japan",max_results:8})});
     const data=await res.json().catch(()=>null);
     if(!res.ok||!data){
       const st=res.status, m={401:"Tavilyのキーが無効です。設定を確かめてください",429:"検索が混み合っています。少し待って試してください",432:"Tavilyの今月の無料枠を使い切りました",433:"Tavilyの利用上限に達しました"}[st];
@@ -641,15 +646,17 @@ async function webSearch(company){
     }
     return Array.isArray(data.results)?data.results:[];
   };
-  const got=await Promise.allSettled([one("会社概要 事業内容 業績"),one("平均年収 口コミ 評判 採用")]);
+  const got=await Promise.allSettled([one("会社概要 事業内容 業績"),one("中途採用 平均年収 口コミ 評判")]);
   const okd=got.filter(g=>g.status==="fulfilled"); if(!okd.length) throw got[0].reason;
-  const key=coreName(company), seen=new Set(), docs=[], lists=okd.map(g=>g.value); // 2つの検索結果を交互に採る
-  for(let i=0;i<6;i++) for(const l of lists){
-    const r=l[i], url=r&&safeUrl(r.url); if(!url||seen.has(url)||docs.length>=8) continue;
-    const title=String(r.title||"").slice(0,120), text=String(r.content||"").slice(0,1500);
+  const key=coreName(company), seen=new Set(), good=[], weak=[], perHost={}, lists=okd.map(g=>g.value); // 2つの検索結果を交互に採る
+  for(let i=0;i<8;i++) for(const l of lists){
+    const r=l[i], url=r&&safeUrl(r.url); if(!url||seen.has(url)) continue; seen.add(url);
+    const title=String(r.title||"").slice(0,120), text=String(r.content||"").slice(0,1500), host=srcLabel(url,0);
     if(!coreName(title+text).includes(key)) continue; // 社名が出てこない結果は別の会社とみなす
-    seen.add(url); docs.push({title,url,text});
+    if((perHost[host]=(perHost[host]||0)+1)>2) continue; // 1つのサイトに偏らせない
+    (/インターン|新卒|就活|\d{2}卒/.test(title)||/intern|shukatsu|syukatsu|^job\.(mynavi|rikunabi)/.test(host)?weak:good).push({title,url,text});
   }
+  const docs=good.length>=3?good.slice(0,8):[...good,...weak].slice(0,8); // 新卒・インターン向けは、他に少ない時だけ使う
   if(!docs.length) throw new Error("この会社についてのページが見つかりませんでした");
   return docs;
 }
@@ -789,7 +796,8 @@ function rate(){
         if(Array.isArray(p.highlights)&&p.highlights.length) r.company.highlights=p.highlights;
         const srcs=(ai.urls||[]).map(safeUrl).filter(Boolean); if(srcs.length) r.company.sources=srcs;
         if(p.comment) r.ai_comment=p.comment;
-        r.company.ai=true; r.company.nosearch=ai.mode==="none"; r.company.viaurl=/^url/.test(ai.mode); r.company.viaweb=/web$/.test(ai.mode); if(ai.why&&ai.why.length) r.company.why=ai.why;
+        if(Array.isArray(p.concerns)) r.company.concerns=p.concerns.filter(Boolean).slice(0,3);
+        r.company.rubric=RUBRIC; r.company.ai=true; r.company.nosearch=ai.mode==="none"; r.company.viaurl=/^url/.test(ai.mode); r.company.viaweb=/web$/.test(ai.mode); if(ai.why&&ai.why.length) r.company.why=ai.why;
         // 現実相性スコアにAIの定性評価をブレンド補正（基本65% + AI35%＝W=0.35）
         const c=p.career||{};
         // 0や未記入、全項目が10以下（10点満点で答えた疑い）は使わない。低い評価はそのまま反映する
@@ -998,12 +1006,12 @@ function compareView(){
     const gap=sel[0].total-sel[1].total, wide=factors.map(([n,g])=>{const v=sel.map(g);return [n,Math.max(...v)-Math.min(...v)];}).sort((a,b)=>b[1]-a[1])[0];
     note=`<p class="summary">${gap?`総合の1位は<b>${esc(sel[0].company)}</b>（2位と${gap}点差）。`:"総合は同点です。"}${wide&&wide[1]?`現実相性で差が一番大きいのは「${esc(wide[0])}」（${wide[1]}点差）です。`:""}</p>`;
   }
-  const est=sel.filter(h=>kind(h)==="概算");
+  const est=sel.filter(h=>kind(h)==="概算"), old=sel.filter(h=>h.full.company.ai&&h.full.company.rubric!==RUBRIC), kinds=new Set(sel.filter(h=>h.full.company.ai).map(kind));
   return `<section class="panel has-crew first">${crowd(["office","construction","nurse","chef","clerk"])}<div class="kicker">Comparison</div><h2 class="company-name">企業を比べる</h2>
     <div class="note" style="margin:8px 0">比べる企業を選びます（最大3社）</div>
     <div class="cmpick">${all.map(h=>`<button data-cmp="${h.id}" aria-pressed="${sel.includes(h)}">${esc(h.company)}</button>`).join("")}</div>
     ${sel.length>1?`${note}<table class="cmp"><thead><tr><td></td>${sel.map(h=>`<th scope="col">${esc(h.company)}</th>`).join("")}</tr></thead><tbody>${rows.map(([n,g],i)=>`<tr class="${i?"":"top"}"><th scope="row">${esc(n)}</th>${cells(g)}</tr>`).join("")}<tr><th scope="row">想定年収</th>${sel.map(h=>`<td class="tx">${h.full.company.est_salary?`約${h.full.company.est_salary}万円`:"—"}</td>`).join("")}</tr><tr><th scope="row">会社情報</th>${sel.map(h=>`<td class="tx">${kind(h)}</td>`).join("")}</tr></tbody></table>
-    ${est.length?`<div class="aside warn">「概算」の企業（${est.map(h=>esc(h.company)).join("、")}）は、会社の特徴が未指定のため現実相性に差が出ません。特徴を指定するかGeminiキーで鑑定し直すと、正しく比べられます。</div>`:""}`:`<div class="aside">2社以上を選ぶと、並べて表示します。</div>`}
+    ${est.length?`<div class="aside warn">「概算」の企業（${est.map(h=>esc(h.company)).join("、")}）は、会社の特徴が未指定のため現実相性に差が出ません。特徴を指定するかGeminiキーで鑑定し直すと、正しく比べられます。</div>`:""}${old.length?`<div class="aside warn">${old.map(h=>esc(h.company)).join("、")}は、前の甘めの採点基準で鑑定した記録です。鑑定し直すと公平に比べられます。</div>`:kinds.size>1?`<div class="aside warn">会社情報の集め方が企業ごとに違います。同じ方法で鑑定し直すと、より公平に比べられます。</div>`:""}`:`<div class="aside">2社以上を選ぶと、並べて表示します。</div>`}
   </section><button class="btn-ghost" id="btn_cmpback" style="width:100%">もどる</button>`;
 }
 
@@ -1217,7 +1225,7 @@ function render(){
       ${r.summary_comment?`<p class="summary">${esc(r.summary_comment)}</p>`:''}
     </section>`;
     if(state.ainote) h+=`<div class="alert" role="status">${esc(state.ainote)}</div>`;
-    h+=`<div class="panel"><div class="sec-head"><div class="sec-title">会社の${r.company.ai?'情報（AI調査）':r.company.manual?'前提（手動指定）':'前提（自動概算）'}</div>${r.company.ai?(r.company.nosearch?'<span class="pill off">Web検索なし</span>':r.company.viaurl?`<span class="pill ok">${r.company.viaweb?"公式サイト＋Web検索":"公式サイト参照"}</span>`:r.company.viaweb?'<span class="pill ok">Web検索</span>':'<span class="pill ok">via Gemini</span>'):''}</div><div><span class="tag">${esc(r.company.industry)}</span><span class="tag">${esc(r.company.scale)}</span></div>${r.company.est_salary?`<div class="salary"><span>入社時の想定年収（AI推定）</span><b>約${r.company.est_salary}<small>万円</small></b></div>`:''}<p class="body-text">${esc(r.company.summary)}</p>${(r.company.highlights||[]).length?`<ul class="bullets">${r.company.highlights.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:''}${(r.company.sources&&r.company.sources.length)?`<div style="margin-top:10px">${r.company.sources.map(safeUrl).filter(Boolean).map((u,i)=>`<a class="src" href="${esc(u)}" target="_blank" rel="noreferrer">${icon("link")}${esc(srcLabel(u,i))}</a>`).join("")}</div>`:''}${r.company.nosearch?`<div class="aside warn">Web検索が使えなかったため、AIが元から持っている知識だけで判定しました。最新の情報とは違う場合があります。</div>
+    h+=`<div class="panel"><div class="sec-head"><div class="sec-title">会社の${r.company.ai?'情報（AI調査）':r.company.manual?'前提（手動指定）':'前提（自動概算）'}</div>${r.company.ai?(r.company.nosearch?'<span class="pill off">Web検索なし</span>':r.company.viaurl?`<span class="pill ok">${r.company.viaweb?"公式サイト＋Web検索":"公式サイト参照"}</span>`:r.company.viaweb?'<span class="pill ok">Web検索</span>':'<span class="pill ok">via Gemini</span>'):''}</div><div><span class="tag">${esc(r.company.industry)}</span><span class="tag">${esc(r.company.scale)}</span></div>${r.company.est_salary?`<div class="salary"><span>入社時の想定年収（AI推定）</span><b>約${r.company.est_salary}<small>万円</small></b></div>`:''}<p class="body-text">${esc(r.company.summary)}</p>${(r.company.highlights||[]).length?`<ul class="bullets">${r.company.highlights.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:''}${(r.company.concerns||[]).length?`<div class="concern"><div class="ct">気になる点</div><ul class="bullets">${r.company.concerns.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:''}${(r.company.sources&&r.company.sources.length)?`<div style="margin-top:10px">${r.company.sources.map(safeUrl).filter(Boolean).filter((u,i,a)=>/vertexaisearch/.test(u)||a.findIndex(x=>srcLabel(x,0)===srcLabel(u,0))===i).map((u,i)=>`<a class="src" href="${esc(u)}" target="_blank" rel="noreferrer">${icon("link")}${esc(srcLabel(u,i))}</a>`).join("")}</div>`:''}${r.company.nosearch?`<div class="aside warn">Web検索が使えなかったため、AIが元から持っている知識だけで判定しました。最新の情報とは違う場合があります。</div>
       <div class="siteform"><label class="lbl" for="f_site">会社の公式サイトを読ませて調べ直す</label><div class="siterow"><input id="f_site" type="url" inputmode="url" autocapitalize="off" autocorrect="off" enterkeyhint="go" placeholder="https://…" value="${esc(state.siteUrl)}"/><button class="btn-ghost" id="btn_site">調べ直す</button></div><div class="note">会社概要や採用ページのURLがおすすめです。${state.tkey?"":"設定で「自動検索キー」を入れると、企業名だけで調べられます。"}</div></div>`:''}${(r.company.why||[]).length?`<details class="why"><summary>${r.company.nosearch?"Web検索が使えなかった理由":"うまくいかなかった調べ方"}</summary>${r.company.why.map(w=>`<p><b>${{url:"公式サイト",web:"自動検索（Tavily）"}[w.mode]||"Web検索（Gemini）"}</b>：${esc(w.text)}${w.code?`（${esc(w.code)}）`:""}${w.raw?`<br><span class="raw">${esc(w.raw)}</span>`:""}</p>`).join("")}</details>`:''}</div>`;
     if(r.ai_comment) h+=`<div class="panel"><div class="sec-title">AIの寸評</div><p class="body-text" style="margin:0">${esc(r.ai_comment)}</p></div>`;
     h+=`<div class="panel has-crew">${crowd(["presenter"],"end")}<div class="sec-head"><div class="sec-title">占術相性の内訳</div><span class="kicker">15 methods</span></div>${r.uranai_breakdown.map(m=>scoreRow(m.method,m.score,m.comment)).join("")}</div>`;

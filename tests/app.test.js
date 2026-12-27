@@ -316,6 +316,31 @@ function ok(v, msg) { if (!v) throw new Error(msg || "falseでした"); }
     await p.evaluate(() => { const o = JSON.parse(JSON.stringify(state.history[0])); o.id = 1; o.company = o.full.company.name = "昔の会社"; delete o.full.company.rubric; delete o.full.company.concerns; state.history.push(o); saveHistory(); }); await p.reload();
     await p.click("#btn_cmp"); ok((await p.textContent("#app")).includes("昔の会社は、前の甘めの採点基準"), "比較の注意が無い"); eq(p.errs, []); await p.context().close();
   });
+  await t("比較：条件が違う間は順位を言い切らず、ボタン1つで全社そろえて比較に戻る", async () => {
+    const p = await openApp({ enishi_gkey: "k", enishi_tkey: "tvly-T" }); const calls = await gemini(p, () => ({ json: AI(60) }));
+    const q = await tavily(p, c => { const co = c.body.query.split(" ")[0]; return { json: { results: [hit(1, co)] } }; });
+    for (const c of ["甲商事", "乙工業", "丙銀行"]) { await rateIt(p, c); await p.click("#btn_again"); }
+    await p.click("#btn_cmp"); eq(await p.$(".fair"), null, "同じ条件なのに注意が出た"); ok((await p.textContent(".summary")).includes("総合"), "順位が無い"); await p.click("#btn_cmpback");
+    await p.evaluate(() => { for (const h of state.history) { if (h.company === "甲商事") { delete h.full.company.rubric; h.full.company.name = h.company; } if (h.company === "乙工業") h.full.company.viaurl = true; } localStorage.removeItem("enishi_aicache_v2"); saveHistory(); render(); });
+    await p.click("#btn_cmp"); const txt = await p.textContent("#app"); ok(txt.includes("まだ公平に比べられません") && !txt.includes("1位は"), "言い切っている");
+    ok(await p.evaluate(() => document.querySelector(".fair").getBoundingClientRect().top < document.querySelector(".cmp").getBoundingClientRect().top), "注意が表の下");
+    const n = calls.length; await p.click("#btn_rerate"); await p.waitForSelector(".cmp"); eq(calls.length - n, 2, "必要な2社だけ鑑定し直す"); eq(await p.$(".fair"), null); eq(await p.$$eval(".cmp thead th[scope=col]", e => e.length), 3);
+    eq(await p.evaluate(() => state.history.length <= 5 && state.compare.length), 3); eq(p.errs, []); await p.context().close();
+  });
+  await t("比較：名前が未入力なら、鑑定し直す前に入力画面へ案内する", async () => {
+    const p = await openApp({ enishi_gkey: "k" }); await gemini(p, () => ({ json: AI(60) })); for (const c of ["甲商事", "乙工業"]) { await rateIt(p, c); await p.click("#btn_again"); }
+    await p.evaluate(() => { delete state.history[0].full.company.rubric; saveHistory(); }); await p.reload(); await p.click("#btn_cmp"); await p.click("#btn_rerate"); await p.waitForSelector(".err"); eq(await p.evaluate(() => state.company), "乙工業"); eq(p.errs, []); await p.context().close();
+  });
+  await t("今の勤務先：実際の年収を基準にし、外すと元に戻り、AIには送らない", async () => {
+    const p = await openApp({ enishi_gkey: "k" }); const calls = await gemini(p, () => ({ json: AI(60) })); await rateIt(p, "株式会社甲商事");
+    const snap = () => p.evaluate(() => { const r = state.result; return [r.total_score, r.genjitsu_score, r.company.est_salary, r.genjitsu_breakdown[2].score, r.summary_comment, r.tenshoku_advice.steps[0].title]; });
+    const before = await snap(); await p.check("#f_cur"); let a = await snap(); eq([a[2], a[3]], [400, 50]);
+    eq(a[1], await p.evaluate(() => Math.round(state.result.genjitsu_breakdown.reduce((x, y) => x + y.score, 0) / 5)), "再計算"); eq(a[0], await p.evaluate(() => state.history[0].total));
+    await p.fill("#f_cursal", "437"); await p.click("#btn_cursal"); a = await snap(); eq([a[2], a[3]], [437, 50]);
+    await p.click("#btn_again"); await rateIt(p, "乙工業"); eq(await p.evaluate(() => [state.result.base, state.result.genjitsu_breakdown[2].comment.includes("437")]), [437, true]);
+    await p.click("#btn_again"); await rateIt(p, "甲商事"); eq(await p.evaluate(() => [state.result.company.current, state.result.company.est_salary]), [true, 437], "表記違いでも同じ会社"); ok(!JSON.stringify(calls).includes("437"), "年収をAIに送っている");
+    await p.reload(); await p.click(".hcard:nth-child(3) .hopen"); await p.uncheck("#f_cur"); eq(await snap(), before, "元に戻らない"); eq(p.errs, []); await p.context().close();
+  });
   await t("自動検索：URLもある時は公式サイトと両方を使う", async () => {
     const p = await openApp({ enishi_gkey: "k", enishi_tkey: "tvly-T" }); await tavily(p, () => ({ json: { results: [hit(1)] } }));
     const calls = await gemini(p, () => { const j = AI(80); j.candidates[0].urlContextMetadata = { urlMetadata: [{ urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS" }] }; return { json: j }; });

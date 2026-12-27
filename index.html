@@ -143,6 +143,7 @@
   .why{margin-top:12px; font-size:12px; color:var(--muted); line-height:1.7} .why summary{cursor:pointer; padding:6px 0; text-decoration:underline; text-underline-offset:3px}
   .why p{margin:4px 0} .why .raw{font-size:11px; overflow-wrap:anywhere}
 
+  .attrs{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px} .attrs>div{min-width:0} .attrs select{padding-left:10px; padding-right:4px; font-size:16px; letter-spacing:0} @media (max-width:460px){.attrs{grid-template-columns:1fr}} .curbox .save-row{margin-top:14px}
   .curbox .siterow{align-items:end} .curbox .btn-ghost{min-height:48px} .curbox .note{margin-top:8px}
 
   /* ── 企業を比べる ── */
@@ -364,7 +365,10 @@ let PROF={}; try{ if(SAVEP) PROF=JSON.parse(LS_get("enishi_profile","{}"))||{}; 
 const MODELS=[["gemini-2.5-flash-lite","2.5 Flash-Lite（無料でWeb検索あり・推奨）"],["gemini-3.5-flash-lite","3.5 Flash-Lite（無料キーは検索なし）"],["gemini-3.8-flash","3.8 Flash（無料キーは検索なし・高精度）"]];
 const NOSEARCH_MODEL="gemini-3.5-flash-lite";
 const HIST_MAX=30;
+const NEAR=3; // この点差以内は「ほぼ互角」
 const RUBRIC=2; // AIの採点基準の版（2＝2026-12-28 公平化）
+const IND_OPTS=["IT・ソフトウェア","通信・キャリア","メーカー","金融","小売・販売","その他"];
+const SCALE_OPTS=["大企業","中堅","中小・ベンチャー"];
 const DEFAULT_ATTR={industry:"その他",scale:"中堅",salary:"350〜450万",itlv:"ふつう",culture:"バランス"};
 function LS_json(k,d){try{const v=JSON.parse(LS_get(k,""));return v==null?d:v}catch(e){return d}}
 const state = {
@@ -387,7 +391,9 @@ function cleanRecord(x){
     const full={...f,company:{...c,name,est_salary:num(c.est_salary)||null,highlights:arr(c.highlights),concerns:arr(c.concerns),sources:arr(c.sources),why:arr(c.why).filter(Boolean)},
       total_score:num(f.total_score),uranai_score:num(f.uranai_score),genjitsu_score:num(f.genjitsu_score),
       uranai_breakdown:rows(f.uranai_breakdown),genjitsu_breakdown:rows(f.genjitsu_breakdown),
-      tenshoku_advice:{...a,steps:arr(a.steps),appeal:arr(a.appeal)},base:num(f.base)||400,
+      tenshoku_advice:{...a,steps:arr(a.steps),appeal:arr(a.appeal)},
+      inputs:f.inputs&&IND_OPTS.includes(f.inputs.industry)&&SCALE_OPTS.includes(f.inputs.scale)?{...DEFAULT_ATTR,...f.inputs,estSalary:num(f.inputs.estSalary)||null}:null,
+      aiv:Array.isArray(f.aiv)&&f.aiv.length===5?f.aiv.map(v=>v==null?null:num(v)):null,base:num(f.base)||400,
       orig:f.orig&&f.orig.pay?{est:num(f.orig.est)||null,pay:{...f.orig.pay,score:num(f.orig.pay.score)}}:null};
     return {id,company:name,total:num(x.total)||full.total_score,uranai:num(x.uranai)||full.uranai_score,genjitsu:num(x.genjitsu)||full.genjitsu_score,full};
   }catch(e){ return null; }
@@ -501,13 +507,13 @@ function uranai(){
 }
 
 /* ── 現実相性（経歴×企業属性）─────────────── */
-function genjitsu(){
-  const ind=state.industry, sc=state.scale, sal=state.salary, it=state.itlv, cul=state.culture;
+function genjitsu(q=state){
+  const ind=q.industry, sc=q.scale, sal=q.salary, it=q.itlv, cul=q.culture;
   const grow={"IT・ソフトウェア":94,"通信・キャリア":82,"メーカー":74,"金融":77,"小売・販売":60,"その他":68}[ind];
   let fit={"IT・ソフトウェア":78,"通信・キャリア":90,"メーカー":68,"金融":62,"小売・販売":92,"その他":68}[ind];
   if(it==="高い"&&ind==="IT・ソフトウェア")fit+=8; if(it==="高い")fit+=6; if(it==="低い")fit-=6; fit=clamp(fit,35,97);
   let pay, payCmt;
-  if(state.estSalary){ const B=baseSalary(); pay=clamp(50+(state.estSalary-B)*0.15,30,98); payCmt=`入社時の想定年収 約${state.estSalary}万円 と現年収 約${B}万円 の比較。`; }
+  if(q.estSalary){ const B=baseSalary(); pay=clamp(50+(q.estSalary-B)*0.15,30,98); payCmt=`入社時の想定年収 約${q.estSalary}万円 と現年収 約${B}万円 の比較。`; }
   else { pay=clamp({"〜350万":36,"350〜450万":55,"450〜600万":78,"600万〜":92}[sal]); payCmt=`想定年収${sal}と現年収400万の比較。`; }
   let path=Math.round((grow+(cul==="成長重視"?86:cul==="バランス"?72:60))/2); if(it==="高い")path+=6; path=clamp(path,35,98);
   const base={"大企業":90,"中堅":78,"中小・ベンチャー":64}[sc]; let stab=base+(cul==="安定重視"?8:cul==="成長重視"?-4:0); stab=clamp(stab,35,97);
@@ -520,6 +526,46 @@ function genjitsu(){
   ];
   const score=clamp(bd.reduce((a,b)=>a+b.score,0)/bd.length,40,98);
   return {score,breakdown:bd};
+}
+
+/* 現実相性にAIの定性評価をブレンド（基本65% + AI35%） */
+function blendAI(r){
+  const W=0.35; let touched=false;
+  r.genjitsu_breakdown.forEach((f,i)=>{ const a=r.aiv[i]; if(a==null) return; const b=f.score; f.score=Math.max(35,Math.min(99,Math.round(b*(1-W)+a*W))); if(f.score!==b){f.aiAdj=true;touched=true;} });
+  if(!touched) return;
+  r.genjitsu_ai=true;
+  r.genjitsu_score=clamp(r.genjitsu_breakdown.reduce((a,b)=>a+b.score,0)/r.genjitsu_breakdown.length,40,98);
+  r.total_score=clamp(r.uranai_score*0.4+r.genjitsu_score*0.6,40,98);
+  r.summary_comment=verdictText(r.uranai_score,r.genjitsu_score,r.total_score,true);
+  r.tenshoku_advice=advice(r.total_score,r.company.industry);
+}
+/* ── 業種と規模（会社ごとに固定。AIの判定が調べ直すたびに揺れて、点数が大きく動くのを防ぐ。最大60社） ── */
+function attrGet(company){
+  const k=coreName(company), m=LS_json("enishi_attrs",{}), ok=a=>a&&IND_OPTS.includes(a.industry)&&SCALE_OPTS.includes(a.scale)?{industry:a.industry,scale:a.scale}:null;
+  if(!k) return null;
+  const h=state.history.find(x=>coreName(x.company)===k&&x.full.company.ai&&!x.full.company.nosearch&&x.full.company.rubric===RUBRIC);
+  return (Object.prototype.hasOwnProperty.call(m,k)&&ok(m[k]))||ok(h&&h.full.company);
+}
+function attrSet(company,a){
+  const m=LS_json("enishi_attrs",{}), k=coreName(company); if(!k) return; delete m[k]; m[k]=a;
+  LS_set("enishi_attrs",JSON.stringify(Object.fromEntries(Object.entries(m).slice(-60))));
+}
+/* 前提を変えて採点し直す（通信なし）。古い記録には前提が残っていないので false を返す */
+function rescore(r,a){
+  if(!r.inputs||!r.aiv) return false;
+  Object.assign(r.inputs,a); Object.assign(r.company,a,{est_salary:r.inputs.estSalary||null,current:false});
+  r.company.summary=String(r.company.summary||"").replace(/^業界：[^／]*／規模：[^／]*／/,`業界：${a.industry}／規模：${a.scale}／`);
+  r.genjitsu_breakdown=genjitsu(r.inputs).breakdown; r.orig=null; r.base=baseSalary(); r.genjitsu_ai=false;
+  r.genjitsu_score=clamp(r.genjitsu_breakdown.reduce((x,y)=>x+y.score,0)/r.genjitsu_breakdown.length,40,98);
+  r.total_score=clamp(r.uranai_score*0.4+r.genjitsu_score*0.6,40,98);
+  r.summary_comment=verdictText(r.uranai_score,r.genjitsu_score,r.total_score,false); r.tenshoku_advice=advice(r.total_score,a.industry);
+  blendAI(r); applyCurrent(r); return true;
+}
+function changeAttr(a){
+  const r=state.result, k=coreName(r.company.name); attrSet(r.company.name,a);
+  const done=rescore(r,a);
+  state.history.forEach(h=>{ if(coreName(h.company)!==k||!h.full.company.ai) return; if(h.full!==r) rescore(h.full,a); h.total=h.full.total_score; h.genjitsu=h.full.genjitsu_score; });
+  saveHistory(); render(); toast(done?"点数に反映しました":"保存しました。この記録は、鑑定し直すと点数に反映されます");
 }
 
 /* ── 今の勤務先（端末内だけに保存。年収は推定でなく実際の額を使い、「今と同じ＝50点」とする） ── */
@@ -592,8 +638,6 @@ function compute(){
   };
 }
 
-const IND_OPTS=["IT・ソフトウェア","通信・キャリア","メーカー","金融","小売・販売","その他"];
-const SCALE_OPTS=["大企業","中堅","中小・ベンチャー"];
 const ITLV_OPTS=["高い","ふつう","低い"];
 const CULTURE_OPTS=["安定重視","バランス","成長重視"];
 const SAL_OPTS=["〜350万","350〜450万","450〜600万","600万〜"];
@@ -810,6 +854,8 @@ function rate(){
       if(SCALE_OPTS.includes(p.scale)) state.scale=p.scale;
       if(ITLV_OPTS.includes(p.it_level)) state.itlv=p.it_level;
       if(CULTURE_OPTS.includes(p.culture)) state.culture=p.culture;
+      const known=IND_OPTS.includes(p.industry)&&SCALE_OPTS.includes(p.scale), lock=attrGet(state.company);
+      if(lock) Object.assign(state,lock); else if(known&&ai.mode!=="none") attrSet(state.company,{industry:p.industry,scale:p.scale});
       state.estSalary=parseSalary(p.est_salary);
       state.attrSource="ai";
     }
@@ -822,24 +868,16 @@ function rate(){
         const srcs=(ai.urls||[]).map(safeUrl).filter(Boolean); if(srcs.length) r.company.sources=srcs;
         if(p.comment) r.ai_comment=p.comment;
         if(Array.isArray(p.concerns)) r.company.concerns=p.concerns.filter(Boolean).slice(0,3);
+        if(IND_OPTS.includes(p.industry)&&SCALE_OPTS.includes(p.scale)&&(p.industry!==state.industry||p.scale!==state.scale)) r.company.aiAttr=p.industry+"・"+p.scale;
         r.company.rubric=RUBRIC; r.company.ai=true; r.company.nosearch=ai.mode==="none"; r.company.viaurl=/^url/.test(ai.mode); r.company.viaweb=/web$/.test(ai.mode); if(ai.why&&ai.why.length) r.company.why=ai.why;
         // 現実相性スコアにAIの定性評価をブレンド補正（基本65% + AI35%＝W=0.35）
         const c=p.career||{};
         // 0や未記入、全項目が10以下（10点満点で答えた疑い）は使わない。低い評価はそのまま反映する
         const raw=[c.growth,c.fit,c.culture,c.future].map(Number), scaleOk=raw.some(x=>x>10);
         const v=x=>{x=Number(x);return (scaleOk&&isFinite(x)&&x>0&&x<=100)?x:null;};
-        const W=0.35, blend=(base,aiv)=>aiv==null?base:Math.max(35,Math.min(99,Math.round(base*(1-W)+aiv*W)));
-        const map=[v(c.growth),v(c.fit),v(c.future),v(c.future),v(c.culture)];
-        let touched=false;
-        r.genjitsu_breakdown.forEach((f,i)=>{ if(map[i]!=null){ const before=f.score; f.score=blend(f.score,map[i]); if(f.score!==before){f.aiAdj=true;touched=true;} }});
-        if(touched){
-          r.genjitsu_ai=true;
-          r.genjitsu_score=Math.max(40,Math.min(98,Math.round(r.genjitsu_breakdown.reduce((a,b)=>a+b.score,0)/r.genjitsu_breakdown.length)));
-          r.total_score=Math.max(40,Math.min(98,Math.round(r.uranai_score*0.4+r.genjitsu_score*0.6)));
-          r.summary_comment=verdictText(r.uranai_score,r.genjitsu_score,r.total_score,true);
-          r.tenshoku_advice=advice(r.total_score);
-          if(c.reason) r.career_reason=c.reason;
-        }
+        r.aiv=[v(c.growth),v(c.fit),v(c.future),v(c.future),v(c.culture)];
+        r.inputs={industry:state.industry,scale:state.scale,salary:state.salary,itlv:state.itlv,culture:state.culture,estSalary:state.estSalary};
+        blendAI(r); if(r.genjitsu_ai&&c.reason) r.career_reason=c.reason;
       }
       applyCurrent(r);
       state.result=r;
@@ -1027,12 +1065,14 @@ function compareCheck(sel){
   const names=a=>a.map(h=>esc(h.company)).join("、"), ai=sel.filter(h=>h.full.company.ai), why=[];
   const est=sel.filter(h=>infoKind(h)==="概算"), old=ai.filter(h=>h.full.company.rubric!==RUBRIC);
   const base=ai.filter(h=>!old.includes(h)&&!h.full.company.current&&h.full.base!==baseSalary());
+  const moved=ai.filter(h=>{ const a=attrGet(h.company), c=h.full.company; return !old.includes(h)&&a&&(a.industry!==c.industry||a.scale!==c.scale); });
   const best=state.tkey?"Web検索":"", kinds=new Set(ai.map(infoKind)), mixed=kinds.size>1?ai.filter(h=>!old.includes(h)&&!base.includes(h)&&(!best||infoKind(h)!==best)):[];
   if(old.length) why.push(`${names(old)}は、前の甘めの採点基準で鑑定した記録です。`);
   if(base.length) why.push(`${names(base)}は、前の年収の設定で鑑定した記録です。`);
+  if(moved.length) why.push(`${names(moved)}は、直す前の業種・規模で鑑定した記録です。`);
   if(kinds.size>1) why.push("会社情報の集め方が、企業ごとに違います。");
   if(est.length) why.push(`「概算」の企業（${names(est)}）は、会社の特徴が未指定のため現実相性に差が出ません。`+(state.gkey?"":"特徴を指定するかGeminiキーで鑑定し直すと、正しく比べられます。"));
-  return {why,stale:[...new Set([...old,...base,...mixed,...est])],unfair:!!(old.length||base.length||kinds.size>1||(est.length&&est.length<sel.length))};
+  return {why,stale:[...new Set([...old,...base,...moved,...mixed,...est])],unfair:!!(old.length||base.length||moved.length||kinds.size>1||(est.length&&est.length<sel.length))};
 }
 /* 条件のそろっていない企業をまとめて鑑定し直し、比較画面へ戻る */
 async function rerate(list){
@@ -1052,18 +1092,19 @@ function compareView(){
   const kind=infoKind;
   const factors=sel.length&&sel.every(h=>h.full.genjitsu_breakdown.length)?sel[0].full.genjitsu_breakdown.map((f,i)=>[String(f.factor).replace(/[（(].*$/,""),h=>(h.full.genjitsu_breakdown[i]||{}).score||0]):[];
   const rows=[["総合",h=>h.total],["占術相性",h=>h.uranai],["現実相性",h=>h.genjitsu],...factors];
-  const cells=get=>{const v=sel.map(get),m=Math.max(...v),tie=v.every(x=>x===m);return v.map(x=>`<td data-v="${x}" class="${!tie&&x===m?"best":""}"><b>${x}</b>${meter(x)}</td>`).join("");};
+  const cells=(get,even)=>{const v=sel.map(get),m=Math.max(...v),tie=even||v.every(x=>x===m);return v.map(x=>`<td data-v="${x}" class="${!tie&&x===m?"best":""}"><b>${x}</b>${meter(x)}</td>`).join("");};
   const {stale,why,unfair}=compareCheck(sel);
+  const near=sel.filter(h=>sel[0].total-h.total<=NEAR); // 差が小さい企業には順位を付けない
   let note="";
   if(sel.length>1){
     const gap=sel[0].total-sel[1].total, wide=factors.map(([n,g])=>{const v=sel.map(g);return [n,Math.max(...v)-Math.min(...v)];}).sort((a,b)=>b[1]-a[1])[0];
     note=(why.length?`<div class="fair" role="status"><b>${unfair?"まだ公平に比べられません":"参考の比較です"}</b>${why.map(w=>`<p>${w}</p>`).join("")}${stale.length&&state.gkey?`<button class="btn-ghost" id="btn_rerate">${stale.length>1?`${stale.length}社をまとめて`:""}鑑定し直す</button>`:""}</div>`:"")
-      +`<p class="summary">${unfair?"条件がそろっていないため、順位はまだ判断材料にしないでください。":gap?`総合の1位は<b>${esc(sel[0].company)}</b>（2位と${gap}点差${gap<=3?"・ほぼ同じ":""}）。`:"総合は同点です。"}${!unfair&&wide&&wide[1]?`現実相性で差が一番大きいのは「${esc(wide[0])}」（${wide[1]}点差）です。`:""}</p>`;
+      +`<p class="summary">${unfair?"条件がそろっていないため、順位はまだ判断材料にしないでください。":near.length>1?`総合は<b>ほぼ互角</b>です（${near.length<sel.length?near.map(h=>esc(h.company)).join("と")+"、":""}${sel[0].total-near[near.length-1].total?`${sel[0].total-near[near.length-1].total}点差`:"同点"}）。${NEAR}点以内の差では優劣を決められません。`:`総合の1位は<b>${esc(sel[0].company)}</b>（2位と${gap}点差）。`}${!unfair&&wide&&wide[1]?`現実相性で差が一番大きいのは「${esc(wide[0])}」（${wide[1]}点差）です。`:""}</p>`;
   }
   return `<section class="panel has-crew first">${crowd(["office","construction","nurse","chef","clerk"])}<div class="kicker">Comparison</div><h2 class="company-name">企業を比べる</h2>
     <div class="note" style="margin:8px 0">比べる企業を選びます（最大3社）</div>
     <div class="cmpick">${all.map(h=>`<button data-cmp="${h.id}" aria-pressed="${sel.includes(h)}">${esc(h.company)}</button>`).join("")}</div>
-    ${sel.length>1?`${note}<table class="cmp"><thead><tr><td></td>${sel.map(h=>`<th scope="col">${esc(h.company)}${h.full.company.current?'<span class="pill ok">今の勤務先</span>':""}</th>`).join("")}</tr></thead><tbody>${rows.map(([n,g],i)=>`<tr class="${i?"":"top"}"><th scope="row">${esc(n)}</th>${cells(g)}</tr>`).join("")}<tr><th scope="row">想定年収</th>${sel.map(h=>`<td class="tx">${h.full.company.est_salary?`約${h.full.company.est_salary}万円${h.full.company.current?"（実際）":""}`:"—"}</td>`).join("")}</tr><tr><th scope="row">会社情報</th>${sel.map(h=>`<td class="tx">${kind(h)}</td>`).join("")}</tr></tbody></table>`:`<div class="aside">2社以上を選ぶと、並べて表示します。</div>`}
+    ${sel.length>1?`${note}<table class="cmp"><thead><tr><td></td>${sel.map(h=>`<th scope="col">${esc(h.company)}${h.full.company.current?'<span class="pill ok">今の勤務先</span>':""}</th>`).join("")}</tr></thead><tbody>${rows.map(([n,g],i)=>`<tr class="${i?"":"top"}"><th scope="row">${esc(n)}</th>${cells(g,!i&&near.length>1)}</tr>`).join("")}<tr><th scope="row">想定年収</th>${sel.map(h=>`<td class="tx">${h.full.company.est_salary?`約${h.full.company.est_salary}万円${h.full.company.current?"（実際）":""}`:"—"}</td>`).join("")}</tr><tr><th scope="row">会社情報</th>${sel.map(h=>`<td class="tx">${kind(h)}</td>`).join("")}</tr></tbody></table>`:`<div class="aside">2社以上を選ぶと、並べて表示します。</div>`}
   </section><button class="btn-ghost" id="btn_cmpback" style="width:100%">もどる</button>`;
 }
 
@@ -1279,7 +1320,8 @@ function render(){
     if(state.ainote) h+=`<div class="alert" role="status">${esc(state.ainote)}</div>`;
     h+=`<div class="panel"><div class="sec-head"><div class="sec-title">会社の${r.company.ai?'情報（AI調査）':r.company.manual?'前提（手動指定）':'前提（自動概算）'}</div>${r.company.ai?(r.company.nosearch?'<span class="pill off">Web検索なし</span>':r.company.viaurl?`<span class="pill ok">${r.company.viaweb?"公式サイト＋Web検索":"公式サイト参照"}</span>`:r.company.viaweb?'<span class="pill ok">Web検索</span>':'<span class="pill ok">via Gemini</span>'):''}</div><div><span class="tag">${esc(r.company.industry)}</span><span class="tag">${esc(r.company.scale)}</span></div>${r.company.est_salary?`<div class="salary"><span>${r.company.current?"今の年収（入力した額）":"入社時の想定年収（AI推定）"}</span><b>約${r.company.est_salary}<small>万円</small></b></div>`:''}<p class="body-text">${esc(r.company.summary)}</p>${(r.company.highlights||[]).length?`<ul class="bullets">${r.company.highlights.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:''}${(r.company.concerns||[]).length?`<div class="concern"><div class="ct">気になる点</div><ul class="bullets">${r.company.concerns.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:''}${(r.company.sources&&r.company.sources.length)?`<div style="margin-top:10px">${r.company.sources.map(safeUrl).filter(Boolean).filter((u,i,a)=>/vertexaisearch/.test(u)||a.findIndex(x=>srcLabel(x,0)===srcLabel(u,0))===i).map((u,i)=>`<a class="src" href="${esc(u)}" target="_blank" rel="noreferrer">${icon("link")}${esc(srcLabel(u,i))}</a>`).join("")}</div>`:''}${r.company.nosearch?`<div class="aside warn">Web検索が使えなかったため、AIが元から持っている知識だけで判定しました。最新の情報とは違う場合があります。</div>
       <div class="siteform"><label class="lbl" for="f_site">会社の公式サイトを読ませて調べ直す</label><div class="siterow"><input id="f_site" type="url" inputmode="url" autocapitalize="off" autocorrect="off" enterkeyhint="go" placeholder="https://…" value="${esc(state.siteUrl)}"/><button class="btn-ghost" id="btn_site">調べ直す</button></div><div class="note">会社概要や採用ページのURLがおすすめです。${state.tkey?"":"設定で「自動検索キー」を入れると、企業名だけで調べられます。"}</div></div>`:''}${(r.company.why||[]).length?`<details class="why"><summary>${r.company.nosearch?"Web検索が使えなかった理由":"うまくいかなかった調べ方"}</summary>${r.company.why.map(w=>`<p><b>${{url:"公式サイト",web:"自動検索（Tavily）"}[w.mode]||"Web検索（Gemini）"}</b>：${esc(w.text)}${w.code?`（${esc(w.code)}）`:""}${w.raw?`<br><span class="raw">${esc(w.raw)}</span>`:""}</p>`).join("")}</details>`:''}</div>`;
-    h+=`<div class="panel curbox"><label class="save-row"><input type="checkbox" id="f_cur" ${r.company.current?"checked":""}/> <span>ここは今の勤務先</span></label>${r.company.current?`<div class="siterow" style="margin-top:12px"><div><label class="lbl" for="f_cursal">今の年収（万円）</label><input id="f_cursal" type="number" inputmode="numeric" min="100" max="5000" value="${baseSalary()}"/></div><button class="btn-ghost" id="btn_cursal">保存</button></div>`:""}<div class="note">${r.company.current?"この額を基準（50点）にして、ほかの企業の年収アップ余地を採点します。":"印を付けると、年収は推定ではなく実際の額で比べます。"}この端末の中だけに保存します。</div></div>`;
+    const sel=(id,lab,opts,v)=>`<div><label class="lbl" for="${id}">${lab}</label><select id="${id}">${opts.map(o=>`<option ${o===v?"selected":""}>${o}</option>`).join("")}</select></div>`;
+    h+=`<div class="panel curbox"><div class="sec-title">採点の前提</div>${r.company.ai?`<div class="attrs">${sel("f_ind","業種",IND_OPTS,r.company.industry)}${sel("f_scl","規模",SCALE_OPTS,r.company.scale)}</div><div class="note">違っていたら直してください。${r.company.nosearch?"":"鑑定し直しても、この設定は変わりません。"}${r.company.aiAttr?`<br>今回のAIの判定は「${esc(r.company.aiAttr)}」でした。`:""}</div>`:""}<label class="save-row"><input type="checkbox" id="f_cur" ${r.company.current?"checked":""}/> <span>ここは今の勤務先</span></label>${r.company.current?`<div class="siterow" style="margin-top:12px"><div><label class="lbl" for="f_cursal">今の年収（万円）</label><input id="f_cursal" type="number" inputmode="numeric" min="100" max="5000" value="${baseSalary()}"/></div><button class="btn-ghost" id="btn_cursal">保存</button></div>`:""}<div class="note">${r.company.current?"この額を基準（50点）にして、ほかの企業の年収アップ余地を採点します。":"印を付けると、年収は推定ではなく実際の額で比べます。"}この端末の中だけに保存します。</div></div>`;
     if(r.ai_comment) h+=`<div class="panel"><div class="sec-title">AIの寸評</div><p class="body-text" style="margin:0">${esc(r.ai_comment)}</p></div>`;
     h+=`<div class="panel has-crew">${crowd(["presenter"],"end")}<div class="sec-head"><div class="sec-title">占術相性の内訳</div><span class="kicker">15 methods</span></div>${r.uranai_breakdown.map(m=>scoreRow(m.method,m.score,m.comment)).join("")}</div>`;
     h+=`<div class="panel has-crew">${crowd(["engineer","factory"],"end")}<div class="sec-head"><div class="sec-title">現実相性の内訳（キャリア）</div>${r.genjitsu_ai?'<span class="pill ok">AI補正</span>':'<span class="kicker">5 factors</span>'}</div>${r.genjitsu_breakdown.map(m=>scoreRow(m.factor,m.score,m.comment,m.aiAdj)).join("")}${r.career_reason?`<div class="aside">AIの判断根拠：${esc(r.career_reason)}</div>`:''}${r.genjitsu_estimate?`<div class="aside warn">中立の概算です。「会社の特徴を手動で指定」か設定のGemini無料キーで、この会社の実態に合わせて算出できます。</div>`:''}</div>`;
@@ -1327,6 +1369,8 @@ function render(){
       if(!state.gkey||!state.name.trim()||!state.date){ state.result=null; state.error="調べ直すには、Geminiキー・お名前・生年月日を入れて「鑑定する」を押してください（URLは覚えています）"; render(); document.getElementById("btn_rate").scrollIntoView({block:"center"}); return; }
       rate(); window.scrollTo(0,0); };
     st.addEventListener("click",go); fs.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();fs.blur();go();}}); }
+  const fi=document.getElementById("f_ind"), fsc=document.getElementById("f_scl");
+  if(fi) [fi,fsc].forEach(e=>e.addEventListener("change",()=>changeAttr({industry:fi.value,scale:fsc.value})));
   const cu=document.getElementById("f_cur"), cs=document.getElementById("btn_cursal");
   if(cu) cu.addEventListener("change",()=>setCurrent(cu.checked?{key:coreName(state.result.company.name),salary:baseSalary()}:null));
   if(cs) cs.addEventListener("click",()=>{ const v=Math.round(Number(document.getElementById("f_cursal").value)); if(!(v>=100&&v<=5000)){ toast("年収は100〜5000の万円単位で入れてください"); return; } setCurrent({key:state.current.key,salary:v}); toast("保存しました。ほかの企業は、鑑定し直すとこの額で比べます"); });

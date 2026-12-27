@@ -341,6 +341,37 @@ function ok(v, msg) { if (!v) throw new Error(msg || "falseでした"); }
     await p.click("#btn_again"); await rateIt(p, "甲商事"); eq(await p.evaluate(() => [state.result.company.current, state.result.company.est_salary]), [true, 437], "表記違いでも同じ会社"); ok(!JSON.stringify(calls).includes("437"), "年収をAIに送っている");
     await p.reload(); await p.click(".hcard:nth-child(3) .hopen"); await p.uncheck("#f_cur"); eq(await snap(), before, "元に戻らない"); eq(p.errs, []); await p.context().close();
   });
+  await t("業種と規模：最初の判定で固定し、AIの判定が変わっても点数が動かない", async () => {
+    const p = await openApp({ enishi_gkey: "k" }); let ind = "小売・販売"; const calls = await gemini(p, () => ({ json: AI(60, { industry: ind }) }));
+    const snap = () => p.evaluate(() => [state.result.total_score, state.result.company.industry, state.result.genjitsu_breakdown.map(f => f.score)]);
+    await rateIt(p, "甲商事"); const a = await snap(); await p.click("#btn_again"); await p.evaluate(() => cacheClear()); ind = "通信・キャリア"; await rateIt(p, "甲商事");
+    eq(calls.length, 2); eq(await snap(), a); ok((await p.textContent(".curbox")).includes("今回のAIの判定は「通信・キャリア・大企業」"), "判定の違いが分からない"); eq(p.errs, []); await p.context().close();
+  });
+  await t("業種と規模：直すと通信なしで採点し直し、最初からその業種だった時と同じ点になる", async () => {
+    const run = async (ind, scale) => { const p = await openApp({ enishi_gkey: "k" }); p.calls = await gemini(p, () => ({ json: AI(60, { industry: ind, scale }) })); await rateIt(p, "甲商事"); return p; };
+    const snap = p => p.evaluate(() => { const r = state.result; return [r.total_score, r.genjitsu_score, r.company.est_salary, r.genjitsu_breakdown, r.summary_comment, r.tenshoku_advice]; });
+    const p = await run("通信・キャリア", "大企業"), want = await run("小売・販売", "中堅");
+    await p.selectOption("#f_ind", "小売・販売"); await p.selectOption("#f_scl", "中堅"); eq(await snap(p), await snap(want)); eq(p.calls.length, 1, "通信した");
+    eq(await p.evaluate(() => [state.history[0].total === state.result.total_score, state.history[0].genjitsu === state.result.genjitsu_score]), [true, true]);
+    await p.check("#f_cur"); await want.check("#f_cur"); await p.selectOption("#f_ind", "金融"); eq(await p.evaluate(() => [state.result.company.est_salary, state.result.genjitsu_breakdown[2].score]), [400, 50], "勤務先の年収が消えた");
+    await p.selectOption("#f_ind", "小売・販売"); eq(await snap(p), await snap(want)); await p.uncheck("#f_cur"); await want.uncheck("#f_cur"); eq(await snap(p), await snap(want));
+    await p.reload(); await p.click(".hcard .hopen"); eq(await p.inputValue("#f_ind"), "小売・販売"); await p.selectOption("#f_ind", "金融"); eq(await p.evaluate(() => state.result.company.industry), "金融"); eq([p.errs, want.errs], [[], []]); await p.context().close(); await want.context().close();
+  });
+  await t("業種と規模：前提が残っていない前の記録は、保存だけして比較で鑑定し直しを案内する", async () => {
+    const p = await openApp({ enishi_gkey: "k" }); const calls = await gemini(p, () => ({ json: AI(60) })); for (const c of ["甲商事", "乙工業"]) { await rateIt(p, c); await p.click("#btn_again"); }
+    await p.evaluate(() => { for (const h of state.history) { delete h.full.inputs; delete h.full.aiv; } localStorage.removeItem("enishi_attrs"); saveHistory(); }); await p.reload();
+    await p.click(".hcard:nth-child(1) .hopen"); const co = await p.evaluate(() => state.result.company.name); await p.selectOption("#f_ind", "小売・販売"); ok((await p.textContent("#toast")).includes("鑑定し直すと"), "案内が無い");
+    await p.click("#btn_again"); await p.click("#btn_cmp"); ok((await p.textContent(".fair")).includes(co + "は、直す前の業種・規模"), "注意が無い");
+    await p.evaluate(() => { state.name = "テスト"; state.date = "1990-01-01"; }); const n = calls.length; await p.click("#btn_rerate"); await p.waitForSelector(".cmp"); eq(await p.$(".fair"), null); eq(calls.length, n, "キャッシュを使わず通信した");
+    eq(await p.evaluate(co => latestByCompany().find(h => h.company === co).full.company.industry, co), "小売・販売"); eq(p.errs, []); await p.context().close();
+  });
+  await t("比較：3点差以内は「ほぼ互角」、4点差からは1位を示す", async () => {
+    const p = await openApp({ enishi_gkey: "k" }); await gemini(p, () => ({ json: AI(60) })); for (const c of ["甲商事", "乙工業", "丙銀行"]) { await rateIt(p, c); await p.click("#btn_again"); }
+    const show = async t => { await p.evaluate(t => { state.history.forEach((h, i) => h.total = h.full.total_score = t[i]); state.compare = state.history.map(h => h.id); render(); }, t); return [await p.textContent(".summary"), await p.$$eval(".cmp tr.top td.best", e => e.length)]; };
+    let [x, b] = await show([76, 73, 60]); ok(x.includes("ほぼ互角") && x.includes("丙銀行と乙工業、3点差") && !x.includes("1位"), x); eq(b, 0);
+    [x, b] = await show([77, 73, 60]); ok(x.includes("1位は丙銀行（2位と4点差）"), x); eq(b, 1);
+    [x] = await show([70, 70, 70]); ok(x.includes("ほぼ互角です（同点）"), x); eq(p.errs, []); await p.context().close();
+  });
   await t("自動検索：URLもある時は公式サイトと両方を使う", async () => {
     const p = await openApp({ enishi_gkey: "k", enishi_tkey: "tvly-T" }); await tavily(p, () => ({ json: { results: [hit(1)] } }));
     const calls = await gemini(p, () => { const j = AI(80); j.candidates[0].urlContextMetadata = { urlMetadata: [{ urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS" }] }; return { json: j }; });
@@ -410,7 +441,7 @@ function ok(v, msg) { if (!v) throw new Error(msg || "falseでした"); }
     await p.click("#btn_cmp"); eq(await p.$$eval(".cmp thead th[scope=col]", e => e.length), 3);
     const r = await p.evaluate(() => ({ rows: [...document.querySelectorAll(".cmp tbody tr")].map(tr => ({ v: [...tr.querySelectorAll("td[data-v]")].map(d => +d.dataset.v), b: [...tr.querySelectorAll("td[data-v]")].map(d => d.classList.contains("best")) })), over: document.documentElement.scrollWidth > innerWidth }));
     ok(!r.over, "横はみ出し"); ok(r.rows.length >= 8, "行が足りない");
-    r.rows.forEach(x => { const m = Math.max(...x.v), tie = x.v.every(v => v === m); x.b.forEach((b, i) => eq(b, !tie && x.v[i] === m)); });
+    r.rows.forEach((x, k) => { const m = Math.max(...x.v), tie = x.v.every(v => v === m) || (!k && x.v.filter(v => m - v <= 3).length > 1); x.b.forEach((b, i) => eq(b, !tie && x.v[i] === m)); });
     ok((await p.textContent("#app")).includes("概算"), "概算の注意が無い");
     await p.click(".cmpick [aria-pressed=true]"); eq(await p.$$eval(".cmp thead th[scope=col]", e => e.length), 2);
     await p.click("#btn_cmpback"); await p.waitForSelector("#btn_rate"); eq(p.errs, []); await p.context().close();
